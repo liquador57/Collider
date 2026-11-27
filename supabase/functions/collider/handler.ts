@@ -1,0 +1,138 @@
+import { LlmError } from "../_shared/llm.ts";
+import { urlHash } from "../_shared/note.ts";
+import type { Article, Device, NoteRecord, SummaryResult } from "../_shared/types.ts";
+import type { Store } from "./store.ts";
+
+export interface Deps {
+  store: Store;
+  token: string;
+  extractJs: string;
+  summariseFn: (article: Article, context: string) => Promise<SummaryResult>;
+  now?: () => string;
+}
+
+const CORS = {
+  "access-control-allow-origin": "*",
+  "access-control-allow-methods": "GET, POST, PUT, OPTIONS",
+  "access-control-allow-headers": "content-type, x-collider-token",
+};
+
+const json = (status: number, body: unknown) =>
+  new Response(JSON.stringify(body), { status, headers: { ...CORS, "content-type": "application/json" } });
+
+const DEVICES: Device[] = ["laptop", "iphone", "tablet"];
+
+function readArticle(b: any): Article | null {
+  if (!b || typeof b.url !== "string" || typeof b.text !== "string" || !b.text.trim()) return null;
+  try { new URL(b.url); } catch { return null; }
+  return {
+    url: b.url,
+    title: String(b.title ?? "").trim() || "Untitled",
+    text: b.text,
+    source: b.source ? String(b.source) : "",
+    author: b.author ? String(b.author) : "",
+    published_at: b.published_at ? String(b.published_at) : "",
+  };
+}
+
+/** Constant-time-ish comparison so the token can't be guessed by timing. */
+function sameToken(a: string, b: string): boolean {
+  if (!a || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+export async function handle(req: Request, deps: Deps): Promise<Response> {
+  const url = new URL(req.url);
+  const route = url.pathname.replace(/^.*\/collider/, "") || "/";
+  const now = deps.now ?? (() => new Date().toISOString());
+
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
+
+  if (route === "/extract.js" && req.method === "GET") {
+    return new Response(deps.extractJs, { status: 200, headers: { ...CORS, "content-type": "text/javascript" } });
+  }
+
+  if (!sameToken(req.headers.get("x-collider-token") ?? "", deps.token)) {
+    return json(401, { error: "Wrong or missing Collider token" });
+  }
+
+  const body = async () => { try { return await req.json(); } catch { return null; } };
+
+  try {
+    if (route === "/summarise" && req.method === "POST") {
+      const article = readArticle(await body());
+      if (!article) return json(400, { error: "Couldn't find an article here" });
+      const { context_paragraph } = await deps.store.getSettings();
+      return json(200, await deps.summariseFn(article, context_paragraph));
+    }
+
+    if (route === "/save" && req.method === "POST") {
+      const b = await body();
+      const article = readArticle(b);
+      if (!article || typeof b.summary_md !== "string" || !b.summary_md.trim()) {
+        return json(400, { error: "Nothing to save" });
+      }
+      const hash = await urlHash(article.url);
+      const existing = await deps.store.findByHash(hash);
+      if (existing?.synced_to_obsidian_at) return json(200, { note: existing });
+      const { context_paragraph } = await deps.store.getSettings();
+      const fields = {
+        summary_md: b.summary_md,
+        model: String(b.model ?? ""),
+        context_used: context_paragraph,
+        title: article.title,
+        saved_at: now(),
+      };
+      if (existing) return json(200, { note: await deps.store.updateNote(existing.id!, fields) });
+      const note: NoteRecord = {
+        ...fields,
+        url: article.url,
+        url_hash: hash,
+        source: article.source ?? "",
+        author: article.author ?? "",
+        published_at: article.published_at ?? "",
+        device: DEVICES.includes(b.device) ? b.device : "laptop",
+        synced_to_obsidian_at: null,
+      };
+      return json(200, { note: await deps.store.insertNote(note) });
+    }
+
+    if (route === "/notes" && req.method === "GET") {
+      return json(200, { notes: await deps.store.listUnsynced() });
+    }
+
+    if (route === "/mark-synced" && req.method === "POST") {
+      const b = await body();
+      const ids = Array.isArray(b?.ids) ? b.ids.map(String) : [];
+      await deps.store.markSynced(ids);
+      return json(200, { ok: true });
+    }
+
+    if (route === "/settings") {
+      if (req.method === "GET") return json(200, await deps.store.getSettings());
+      if (req.method === "PUT") {
+        const b = await body();
+        if (typeof b?.context_paragraph !== "string") return json(400, { error: "context_paragraph must be text" });
+        await deps.store.putSettings(b.context_paragraph);
+        return json(200, { context_paragraph: b.context_paragraph });
+      }
+    }
+
+    if (route === "/ping" && req.method === "GET") {
+      await deps.store.ping();
+      return json(200, { ok: true });
+    }
+
+    return json(404, { error: "Not found" });
+  } catch (e) {
+    if (e instanceof LlmError) {
+      return json(e.limitReached ? 429 : e.status >= 400 && e.status < 600 ? e.status : 502, {
+        error: e.message,
+        limitReached: e.limitReached,
+      });
+    }
+    return json(500, { error: (e as Error).message });
+  }
+}
