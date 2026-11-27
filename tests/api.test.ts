@@ -33,6 +33,13 @@ describe("apiClient", () => {
     await expect(apiClient(cfg, f.fn).getSettings()).rejects.toThrow("Database error 503: paused");
   });
 
+  it("says the backend is paused when Supabase answers with a non-JSON error", async () => {
+    const fn = (async () => new Response("<html>Project paused</html>", { status: 540 })) as typeof fetch;
+    await expect(apiClient(cfg, fn).getSettings()).rejects.toThrow(
+      "Backend paused — open the Supabase dashboard to resume",
+    );
+  });
+
   it("explains a wrong token", async () => {
     const f = fake(401, { error: "Wrong or missing Collider token" });
     await expect(apiClient(cfg, f.fn).getSettings()).rejects.toThrow(/token/);

@@ -21,14 +21,14 @@ Then add these actions in order. Each **bold** name is what you type in the acti
 3. **Get Contents of URL**: the URL is `Backend` followed by `/extract.js`. To build it, tap the URL field, insert the `Backend` variable, then type `/extract.js`. Leave Method as GET.
 4. **Run JavaScript on Web Page**: the input is **Shortcut Input**. Delete all the sample code in the script box, then insert the variable **Contents of URL** (the result of step 3) as the entire script.
 5. **Get Dictionary from Input**: the input is **JavaScript Result**. Then add **Set Variable**, named `Article`.
-6. **If**: `Article` **has any value** for key `error`. Inside, put **Get Dictionary Value** (key `error`, from `Article`), then **Show Alert** with that value, then **Stop This Shortcut**. Put nothing in **Otherwise**.
+6. **Get Dictionary Value**: key `error`, from `Article`. Then **If**: *Dictionary Value* **has any value**. Inside the If, put **Show Alert** with *Dictionary Value*, then **Stop This Shortcut**. Put nothing in **Otherwise**.
 7. **Get Contents of URL**:
    - URL: `Backend` + `/summarise`
    - Method: **POST**
    - Headers: `x-collider-token` = `Token`, and `content-type` = `application/json`
    - Request Body: **File**, set to **JavaScript Result**
 8. **Get Dictionary from Input**, with the result of step 7. Then add **Set Variable**, named `Result`.
-9. **If**: `Result` **has any value** for key `error`. Inside, put **Show Alert** with `Result`'s `error` value, then **Stop This Shortcut**.
+9. **Get Dictionary Value**: key `error`, from `Result`. Then **If**: *Dictionary Value* **has any value**. Inside the If, put **Show Alert** with *Dictionary Value*, then **Stop This Shortcut**.
 10. **Get Dictionary Value**: key `summary_md` from `Result`. Then add **Make Rich Text from Markdown**, then **Quick Look**. The summary now appears over Safari. Swipe it down or tap Done when you've read it.
 11. **Choose from Menu**, with the prompt `Collider`, and four options:
     - **Save to Obsidian**: add **Get Contents of URL**.
@@ -72,6 +72,10 @@ completion(JSON.stringify(text.length > 200
 ```
 
 Then delete step 3, because it isn't needed.
+
+## If something goes wrong
+- **An error about "dictionary", or a web page appears instead of a summary:** the backend is probably paused. Open the Supabase dashboard and click **Restore project**.
+- **"Free limits reached":** both free tiers are used up for today. They reset at midnight Pacific time.
 
 ## Privacy note
 Keep personal details out of your context paragraph. On Gemini's free tier, Google may read what's sent.

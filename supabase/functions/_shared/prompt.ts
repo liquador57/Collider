@@ -1,7 +1,11 @@
 import { FIXED_INSTRUCTION, MAX_ARTICLE_CHARS, OUTPUT_GUIDE } from "./config.ts";
 import type { Article } from "./types.ts";
 
-export function buildPrompt(article: Article, context: string): { system: string; user: string } {
+export function buildPrompt(
+  article: Article,
+  context: string,
+  maxChars: number = MAX_ARTICLE_CHARS,
+): { system: string; user: string } {
   const ctx = context.trim();
   const system = [
     FIXED_INSTRUCTION,
@@ -9,8 +13,8 @@ export function buildPrompt(article: Article, context: string): { system: string
     ctx ? `The owner's instructions for how to summarise:\n${ctx}` : "",
   ].filter(Boolean).join("\n\n");
 
-  const text = article.text.length > MAX_ARTICLE_CHARS
-    ? article.text.slice(0, MAX_ARTICLE_CHARS) + "[…truncated]"
+  const text = article.text.length > maxChars
+    ? article.text.slice(0, maxChars) + "[…truncated]"
     : article.text;
 
   const meta = [

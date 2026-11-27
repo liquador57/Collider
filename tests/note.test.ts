@@ -28,6 +28,12 @@ describe("noteFilename", () => {
     expect(name).toBe("2026-11-27 - " + "a".repeat(120) + ".md");
   });
 
+  it("never cuts an emoji in half or keeps control characters", async () => {
+    const name = await noteFilename("a".repeat(119) + "😀b\u0007", "2026-11-27T10:00:00Z", () => false);
+    expect(name).toBe("2026-11-27 - " + "a".repeat(119) + "😀.md");
+    expect(() => encodeURIComponent(name)).not.toThrow();
+  });
+
   it("adds (2) when the name is taken", async () => {
     const taken = new Set(["2026-11-27 - Hello.md"]);
     expect(await noteFilename("Hello", "2026-11-27T10:00:00Z", (n) => taken.has(n))).toBe("2026-11-27 - Hello (2).md");
@@ -58,6 +64,7 @@ describe("renderNote", () => {
     const md = renderNote(note);
     expect(md.startsWith('---\ntitle: "He said \\"hi\\""\n')).toBe(true);
     expect(md).toContain("url: https://x.com/a\n");
+    expect(md).toContain("url_hash: h\n");
     expect(md).toContain("tags: [news]\n---\n");
     expect(md).toContain("# He said \"hi\"\n\n**Takeaway.** Something happened.\n");
     expect(md).toContain("[Read the original](https://x.com/a)");

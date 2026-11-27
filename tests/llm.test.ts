@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { summarise, LlmError } from "../supabase/functions/_shared/llm.ts";
+import { GROQ_MAX_ARTICLE_CHARS } from "../supabase/functions/_shared/config.ts";
 
 const article = { url: "https://n.example/a", title: "T", text: "Body." };
 const env = { geminiKey: "g", groqKey: "q" };
@@ -67,6 +68,24 @@ describe("summarise model chain", () => {
     const err = await summarise(article, "", { geminiKey: "g", groqKey: "" }, f.fn).catch((e) => e);
     expect(err.limitReached).toBe(true);
     expect(f.calls).toEqual(["gemini"]);
+  });
+
+  it("sends Groq a shorter article so it fits Groq's free per-minute token limit", async () => {
+    let groqBody = "";
+    const fn = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes("groq.com")) { groqBody = String(init?.body); return groqOk("ok"); }
+      return json(429, {});
+    }) as typeof fetch;
+    await summarise({ ...article, text: "y".repeat(50000) }, "", env, fn);
+    const user = JSON.parse(groqBody).messages[1].content as string;
+    expect(user).toContain("y".repeat(GROQ_MAX_ARTICLE_CHARS) + "[…truncated]");
+    expect(user).not.toContain("y".repeat(GROQ_MAX_ARTICLE_CHARS + 1));
+  });
+
+  it("treats Groq's 413 'request too large' as a limit, not a raw error", async () => {
+    const f = fakeFetch(() => json(429, {}), () => json(413, { error: { message: "Request too large" } }));
+    const err = await summarise(article, "", env, f.fn).catch((e) => e);
+    expect(err.limitReached).toBe(true);
   });
 
   it("uses model overrides from env", async () => {

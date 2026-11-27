@@ -3,6 +3,8 @@ export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 export const MAX_ARTICLE_CHARS = 60000;
+// Groq's free tier allows far fewer tokens per minute than Gemini, so the fallback gets a shorter article.
+export const GROQ_MAX_ARTICLE_CHARS = 20000;
 export const TIMEOUT_MS = 45000;
 
 export const FIXED_INSTRUCTION =

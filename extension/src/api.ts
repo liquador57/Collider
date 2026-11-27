@@ -43,8 +43,11 @@ export function apiClient(cfg: BackendConfig, fetchFn: typeof fetch = fetch.bind
       throw new Error("Can't reach the Collider backend. Check your internet connection.");
     }
     let data: any = {};
-    try { data = await res.json(); } catch { /* non-JSON */ }
+    let isJson = true;
+    try { data = await res.json(); } catch { isJson = false; }
     if (res.ok) return data as T;
+    // A paused Supabase project answers with an HTML/plain error page, not our JSON.
+    if (!isJson && res.status >= 500) throw new Error("Backend paused — open the Supabase dashboard to resume");
     if (res.status === 429 && data.limitReached) {
       const at = nextPacificMidnight().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
       throw new Error(`Free limits reached — resets at ${at}`);

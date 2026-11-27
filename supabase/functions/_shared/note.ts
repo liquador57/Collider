@@ -22,12 +22,13 @@ export async function noteFilename(
   savedAt: string,
   taken: (name: string) => boolean | Promise<boolean>,
 ): Promise<string> {
-  const clean = title
+  const stripped = title
+    .replace(/[\x00-\x1f\x7f]/g, "")
     .replace(/[:/\\?*"<>|#^\[\]]/g, "")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, 120)
-    .trim() || "Untitled";
+    .trim();
+  // Cut by code points, not UTF-16 units, so an emoji is never split.
+  const clean = Array.from(stripped).slice(0, 120).join("").trim() || "Untitled";
   const base = `${savedAt.slice(0, 10)} - ${clean}`;
   let name = `${base}.md`;
   for (let n = 2; await taken(name); n++) name = `${base} (${n}).md`;
@@ -44,6 +45,7 @@ export function renderNote(note: NoteRecord): string {
     "---",
     `title: ${yaml(note.title)}`,
     `url: ${note.url}`,
+    `url_hash: ${note.url_hash}`,
     `source: ${yaml(note.source)}`,
     `author: ${yaml(note.author)}`,
     `published: ${yaml(note.published_at)}`,

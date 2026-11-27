@@ -1,3 +1,4 @@
+import { ensureAlarm } from "./alarm.ts";
 import { apiClient } from "./api.ts";
 import { summaryCache, type CacheEntry } from "./cache.ts";
 import { DEVICE, ext, getConfig, TARGET } from "./ext.ts";
@@ -73,7 +74,7 @@ async function runSync(): Promise<SyncResult> {
 const afterSave = async () => { await runSync(); };
 
 if (TARGET === "chrome") {
-  ext.alarms.create("collider-sync", { periodInMinutes: 15 });
+  ensureAlarm(ext.alarms, "collider-sync", 15).catch(() => {});
   ext.alarms.onAlarm.addListener((a: any) => { if (a.name === "collider-sync") runSync(); });
   ext.runtime.onStartup.addListener(() => { runSync(); });
   ext.runtime.onInstalled.addListener(() => { runSync(); });

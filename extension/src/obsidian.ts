@@ -1,6 +1,7 @@
 /** Talks to Obsidian's "Local REST API" community plugin running on this laptop. */
 export interface Vault {
   exists(path: string): Promise<boolean>;
+  read(path: string): Promise<string>;
   put(path: string, markdown: string): Promise<void>;
 }
 
@@ -25,6 +26,11 @@ export function obsidianClient(baseUrl: string, key: string, fetchFn: typeof fet
       if (res.status === 404) return false;
       if (res.ok) return true;
       throw new Error(`Obsidian error ${res.status}`);
+    },
+    async read(path) {
+      const res = await call(path, { method: "GET", headers: { accept: "text/markdown" } });
+      if (!res.ok) throw new Error(`Obsidian error ${res.status}`);
+      return await res.text();
     },
     async put(path, markdown) {
       const res = await call(path, { method: "PUT", headers: { "content-type": "text/markdown" }, body: markdown });

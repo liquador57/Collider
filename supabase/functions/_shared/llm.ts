@@ -1,4 +1,4 @@
-import { DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, TIMEOUT_MS } from "./config.ts";
+import { DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GROQ_MAX_ARTICLE_CHARS, TIMEOUT_MS } from "./config.ts";
 import { buildPrompt } from "./prompt.ts";
 import type { Article, SummaryResult } from "./types.ts";
 
@@ -41,7 +41,8 @@ async function call(
     throw new Retryable(`${provider} unreachable or timed out: ${(e as Error).message}`, false);
   }
   const raw = await res.text();
-  if (res.status === 429 || raw.includes("RESOURCE_EXHAUSTED")) {
+  // 413 is Groq's answer when a request exceeds its free per-minute token allowance.
+  if (res.status === 429 || res.status === 413 || raw.includes("RESOURCE_EXHAUSTED")) {
     throw new Retryable(`${provider} free limit reached`, true);
   }
   if (res.status >= 500) throw new Retryable(`${provider} error ${res.status}`, false);
@@ -83,13 +84,14 @@ export async function summarise(
   }
 
   try {
+    const short = buildPrompt(article, context, GROQ_MAX_ARTICLE_CHARS);
     const text = await call(
       fetchFn,
       "https://api.groq.com/openai/v1/chat/completions",
       { authorization: `Bearer ${env.groqKey}` },
       {
         model: groqModel,
-        messages: [{ role: "system", content: system }, { role: "user", content: user }],
+        messages: [{ role: "system", content: short.system }, { role: "user", content: short.user }],
         reasoning_effort: "low",
         include_reasoning: false,
       },

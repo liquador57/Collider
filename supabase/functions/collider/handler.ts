@@ -129,7 +129,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return json(404, { error: "Not found" });
   } catch (e) {
     if (e instanceof LlmError) {
-      return json(e.limitReached ? 429 : e.status >= 400 && e.status < 600 ? e.status : 502, {
+      // Pass through client errors like 400, but never a provider's 401/403: the extension
+      // would read that as a wrong Collider token. Those become 502 with the provider's message.
+      const status = e.limitReached ? 429 : [400, 404, 413, 422].includes(e.status) ? e.status : 502;
+      return json(status, {
         error: e.message,
         limitReached: e.limitReached,
       });

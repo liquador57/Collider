@@ -14,11 +14,12 @@ function fakeApi(notes: NoteRecord[]) {
   return { marked, listUnsynced: async () => notes, markSynced: async (ids: string[]) => { marked.push(ids); return { ok: true as const }; } };
 }
 
-function fakeVault(existing: string[] = [], failOn: string[] = []) {
-  const files = new Map(existing.map((p) => [p, "old"]));
+function fakeVault(existing: string[] = [], failOn: string[] = [], contents: Record<string, string> = {}) {
+  const files = new Map(existing.map((p) => [p, contents[p] ?? "old"]));
   return {
     files,
     exists: async (p: string) => files.has(p),
+    read: async (p: string) => files.get(p) ?? "",
     put: async (p: string, md: string) => {
       if (failOn.some((f) => p.includes(f))) throw new Error("disk full");
       if (files.has(p)) throw new Error("would overwrite " + p);
@@ -33,7 +34,22 @@ describe("syncOnce", () => {
     const vault = fakeVault();
     expect(await syncOnce(api, vault, "News")).toEqual({ written: 2, pending: 0 });
     expect([...vault.files.keys()]).toEqual(["News/2026-11-27 - Alpha.md", "News/2026-11-27 - Beta.md"]);
-    expect(api.marked).toEqual([["1", "2"]]);
+    expect(api.marked).toEqual([["1"], ["2"]]);
+  });
+
+  it("marks each note right after writing it, so a later failure can't cause a duplicate", async () => {
+    const api = fakeApi([note("1", "Alpha"), note("2", "Beta")]);
+    await syncOnce(api, fakeVault([], ["Beta"]), "News");
+    expect(api.marked).toEqual([["1"]]);
+  });
+
+  it("recognises a note already in the vault (same url_hash) and just marks it synced", async () => {
+    const path = "News/2026-11-27 - Alpha.md";
+    const api = fakeApi([note("1", "Alpha")]);
+    const vault = fakeVault([path], [], { [path]: "---\nurl_hash: 1\n---\n# Alpha" });
+    expect(await syncOnce(api, vault, "News")).toEqual({ written: 1, pending: 0 });
+    expect(vault.files.has("News/2026-11-27 - Alpha (2).md")).toBe(false);
+    expect(api.marked).toEqual([["1"]]);
   });
 
   it("only marks the notes that were written when one fails", async () => {
@@ -54,7 +70,7 @@ describe("syncOnce", () => {
 
   it("marks nothing when Obsidian can't be reached", async () => {
     const api = fakeApi([note("1", "Alpha")]);
-    const vault = { exists: async () => { throw new Error("Obsidian isn't running"); }, put: async () => {} };
+    const vault = { exists: async () => { throw new Error("Obsidian isn't running"); }, put: async () => {}, read: async () => "" };
     const r = await syncOnce(api, vault, "News");
     expect(r).toMatchObject({ written: 0, pending: 1 });
     expect(r.error).toMatch(/Obsidian/);

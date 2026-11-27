@@ -86,7 +86,14 @@ describe("collider handler", () => {
     expect(await res.json()).toMatchObject({ limitReached: true });
   });
 
-  const savePayload = (summary: string, device = "laptop") => JSON.stringify({
+  it("reports a provider's rejected key as a 502, so it isn't mistaken for a wrong Collider token", async () => {
+    deps.summariseFn = async () => { throw new LlmError("Groq error 401: Invalid API Key", 401); };
+    const res = await handle(req("/summarise", { method: "POST", body: JSON.stringify(article) }), deps);
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toContain("Groq error 401");
+  });
+
+  const savePayload =(summary: string, device = "laptop") => JSON.stringify({
     ...article, device, summary_md: summary, model: "m",
   });
 
