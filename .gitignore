@@ -3,3 +3,6 @@ dist/
 .superpowers/
 .env
 supabase/.temp/
+demo/
+desktop/icons-src/.edgeprofile/
+desktop/icons-src/*.html

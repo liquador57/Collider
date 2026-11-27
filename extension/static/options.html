@@ -33,8 +33,9 @@
     <label for="token">Collider token</label>
     <input id="token" type="password" autocomplete="off">
     <div class="laptop-only">
-      <label class="check"><input id="autoRun" type="checkbox"> Auto-run: summarise articles as soon as they open</label>
-      <p class="hint">Off by default. It only runs on pages that look like articles, and never twice for the same one.</p>
+      <p class="hint" id="switchState"></p>
+      <label class="check"><input id="autoRun" type="checkbox"> Auto-summary: summarise articles as soon as they open</label>
+      <p class="hint">Off by default. You can only change it while Collider is on. It only runs on pages that look like articles, and never twice for the same one.</p>
     </div>
     <button id="saveConnection">Save &amp; test</button><span id="connectionStatus"></span>
   </section>

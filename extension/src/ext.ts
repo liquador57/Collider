@@ -42,5 +42,6 @@ export type Msg =
   | { type: "summarise-tab"; tabId?: number; force?: boolean }
   | { type: "save"; tabId?: number }
   | { type: "sync-now" }
-  | { type: "article-ready" }
+  | { type: "page-loaded" }
+  | { type: "switch-state" }
   | { type: "cached-for-tab"; tabId?: number };

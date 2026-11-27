@@ -4,10 +4,42 @@ import { summaryCache, type CacheEntry } from "./cache.ts";
 import { DEVICE, ext, getConfig, TARGET } from "./ext.ts";
 import { obsidianClient } from "./obsidian.ts";
 import { syncOnce, type SyncResult } from "./sync.ts";
+import { autoRunAllowed, checkSwitch } from "./switch.ts";
 
 const cache = summaryCache(ext.storage.local);
 const action = ext.action ?? ext.browserAction;
 const inflight = new Map<string, Promise<any>>();
+
+// ---- Desktop on/off switch (laptop only) ----
+// Off by default. While off, Alt+Shift+S, the toolbar panel and auto-summary do nothing.
+const OFF_MESSAGE = "Collider is off. Turn it on with the Collider shortcut on your desktop.";
+let switchOn: boolean | null = null;
+
+async function applySwitch(on: boolean) {
+  await ext.sidePanel?.setOptions?.({ enabled: on }).catch(() => {});
+  await ext.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: on }).catch(() => {});
+  await action.setPopup({ popup: on ? "" : "off.html" });
+  const s = on ? "on" : "off";
+  await action.setIcon({ path: { 16: `icons/${s}-16.png`, 32: `icons/${s}-32.png`, 48: `icons/${s}-48.png` } }).catch(() => {});
+  await action.setTitle({ title: on ? "Collider: summarise this article (Alt+Shift+S)" : "Collider is off" });
+  if (on) {
+    await action.setBadgeText({ text: "" });
+    runSync();
+  } else {
+    await action.setBadgeText({ text: "off" });
+    await action.setBadgeBackgroundColor?.({ color: "#6b6b70" });
+  }
+}
+
+async function refreshSwitch(): Promise<boolean> {
+  if (TARGET !== "chrome") return true; // the tablet has no desktop switch
+  const on = await checkSwitch();
+  if (on !== switchOn) {
+    switchOn = on;
+    await applySwitch(on);
+  }
+  return on;
+}
 
 async function api() {
   return apiClient(await getConfig());
@@ -20,6 +52,7 @@ async function tabUrl(tabId: number): Promise<string> {
 }
 
 export async function summariseTab(tabId: number, force = false): Promise<CacheEntry & { saved?: boolean }> {
+  if (!(await refreshSwitch())) throw new Error(OFF_MESSAGE);
   const url = await tabUrl(tabId);
   if (!force) {
     const hit = await cache.get(url);
@@ -64,8 +97,10 @@ async function runSync(): Promise<SyncResult> {
     if (!cfg.backendUrl || !cfg.token) return { written: 0, pending: 0, error: "Add the backend URL and token first." };
     if (!cfg.obsidianKey) return { written: 0, pending: 0, error: "Add your Obsidian Local REST API key in settings." };
     const result = await syncOnce(apiClient(cfg), obsidianClient(cfg.obsidianUrl, cfg.obsidianKey), cfg.folder || "News");
-    await action.setBadgeText({ text: result.pending ? String(result.pending) : "" });
-    if (result.pending) await action.setBadgeBackgroundColor?.({ color: "#7a5800" });
+    if (switchOn) {
+      await action.setBadgeText({ text: result.pending ? String(result.pending) : "" });
+      if (result.pending) await action.setBadgeBackgroundColor?.({ color: "#7a5800" });
+    }
     return result;
   })();
   try { return await syncing; } catch (e) { return { written: 0, pending: 0, error: (e as Error).message }; } finally { syncing = null; }
@@ -78,6 +113,11 @@ if (TARGET === "chrome") {
   ext.alarms.onAlarm.addListener((a: any) => { if (a.name === "collider-sync") runSync(); });
   ext.runtime.onStartup.addListener(() => { runSync(); });
   ext.runtime.onInstalled.addListener(() => { runSync(); });
+  // Notice the desktop switch quickly: on wake, every 30 s, and whenever you change tabs.
+  ensureAlarm(ext.alarms, "collider-switch", 0.5).catch(() => {});
+  ext.alarms.onAlarm.addListener((a: any) => { if (a.name === "collider-switch") refreshSwitch(); });
+  ext.tabs.onActivated.addListener(() => { refreshSwitch(); });
+  refreshSwitch();
 }
 
 ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unknown) => void) => {
@@ -97,10 +137,14 @@ ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unkn
       return reply(runSync());
     case "open-options":
       return reply(ext.runtime.openOptionsPage());
-    case "article-ready":
-      if (tabId != null) {
-        summariseTab(tabId)
-          .then(() => (ext.action ?? ext.browserAction).setBadgeText({ tabId, text: "✓" }))
+    case "switch-state":
+      return reply(refreshSwitch().then((on) => ({ on })));
+    case "page-loaded":
+      // Auto-summary: only when the desktop switch is on AND auto-summary is ticked in settings.
+      if (tabId != null && TARGET === "chrome") {
+        Promise.all([refreshSwitch(), getConfig()])
+          .then(([on, cfg]) => (autoRunAllowed(on, cfg.autoRun) ? summariseTab(tabId) : null))
+          .then((r) => r && action.setBadgeText({ tabId, text: "✓" }))
           .catch(() => {});
       }
       return false;
@@ -109,11 +153,13 @@ ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unkn
 });
 
 if (TARGET === "chrome") {
-  // Toolbar button and Alt+Shift+S open the side panel beside the article.
-  ext.sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true }).catch(() => {});
+  // Toolbar button and Alt+Shift+S open the side panel beside the article, only while switched on.
   ext.commands.onCommand.addListener((command: string, tab: any) => {
     if (command !== "open-collider" || !tab?.id) return;
-    ext.sidePanel.open({ tabId: tab.id }).catch(() => {});
+    // Must be called straight away (it needs the key press). While off, the panel is
+    // disabled, so this does nothing; refreshSwitch() catches a switch turned on moments ago.
+    ext.sidePanel.open({ tabId: tab.id }).catch(() => { refreshSwitch(); });
+    if (switchOn === false) return;
     // If the panel is already open, ask it to summarise the current tab.
     setTimeout(() => ext.runtime.sendMessage({ type: "panel-summarise", tabId: tab.id }).catch(() => {}), 300);
   });

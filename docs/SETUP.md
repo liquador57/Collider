@@ -63,6 +63,15 @@ curl.exe -H "x-collider-token: your-token" https://YOUR-PROJECT-REF.supabase.co/
 
 After `npm run build` produces a new version, click the ↻ on Collider's card in `brave://extensions`.
 
+### The desktop on/off switch
+On the laptop, Collider is **off** until you turn it on. Double-click **Collider** on your desktop to switch it.
+- **ON (colourful icon):** `Alt+Shift+S` and the toolbar button summarise. Auto-summary can be ticked in settings, and it is off by default.
+- **OFF (grey icon):** `Alt+Shift+S` and auto-summary do nothing. The toolbar button only says Collider is off.
+
+It never starts with Windows, so after a restart it's off again. Brave notices a switch within a few seconds; at most 30. Saved notes from your phone still sync into Obsidian while it's off. The switch needs Node.js, which is already installed.
+
+To recreate the shortcut, run `desktop\install-shortcut.ps1`.
+
 ## 4. Laptop: Obsidian
 1. In Obsidian, open **Settings → Community plugins → Browse**, then install and enable **Local REST API**.
 2. In the plugin's settings, turn on **Enable Non-encrypted (HTTP) Server**. It only listens on this laptop, on port 27123. Copy the **API Key**.

@@ -16,9 +16,26 @@ async function load() {
   $<HTMLInputElement>("folder").value = cfg.folder;
   if (TARGET === "firefox") {
     document.querySelectorAll<HTMLElement>(".laptop-only").forEach((el) => (el.hidden = true));
+  } else {
+    showSwitch();
+    setInterval(showSwitch, 3000);
   }
   if (cfg.backendUrl && cfg.token) loadContext();
 }
+
+/** Auto-summary can only be changed while the desktop switch has Collider on. */
+async function showSwitch() {
+  const r = await ext.runtime.sendMessage({ type: "switch-state" }).catch(() => ({ on: false }));
+  const on = !!r?.on;
+  $<HTMLInputElement>("autoRun").disabled = !on;
+  $("switchState").textContent = on
+    ? "Collider is ON (from your desktop shortcut)."
+    : "Collider is OFF. Double-click Collider on your desktop to turn it on, then you can change auto-summary.";
+}
+
+$<HTMLInputElement>("autoRun").addEventListener("change", async (e) => {
+  await setConfig({ autoRun: (e.target as HTMLInputElement).checked });
+});
 
 async function loadContext() {
   try {

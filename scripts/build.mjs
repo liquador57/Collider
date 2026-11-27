@@ -22,7 +22,7 @@ for (const target of ["chrome", "firefox"]) {
     logLevel: "warning",
   });
   cpSync(join(root, "extension", "static"), out, { recursive: true });
-  if (target === "firefox") rmSync(join(out, "panel.html")), rmSync(join(out, "panel.css")), rmSync(join(out, "panel.js"));
+  if (target === "firefox") rmSync(join(out, "panel.html")), rmSync(join(out, "panel.css")), rmSync(join(out, "panel.js")), rmSync(join(out, "off.html"));
   cpSync(join(root, "extension", `manifest.${target}.json`), join(out, "manifest.json"));
   console.log(`built dist/${target}`);
 }

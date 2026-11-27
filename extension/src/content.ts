@@ -1,5 +1,5 @@
 import { extractArticle } from "./extract.ts";
-import { ext, getConfig, TARGET } from "./ext.ts";
+import { ext, TARGET } from "./ext.ts";
 import { PANEL_CSS, renderPanel, type PanelState } from "./ui.ts";
 
 // Answer the background's request for the article on this page.
@@ -20,12 +20,10 @@ ext.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
   return false;
 });
 
-// Laptop auto-run: tell the background when an article has loaded.
+// Laptop: tell the background a page has loaded. It decides (desktop switch on + auto-summary
+// ticked) whether to summarise. The content script never reads settings or tokens.
 if (TARGET === "chrome" && window.top === window) {
-  getConfig().then((cfg) => {
-    if (!cfg.autoRun) return;
-    setTimeout(() => ext.runtime.sendMessage({ type: "article-ready" }).catch(() => {}), 1500);
-  });
+  setTimeout(() => ext.runtime.sendMessage({ type: "page-loaded" }).catch(() => {}), 1500);
 }
 
 // Tablet (Firefox for Android): an overlay on the page, so the owner never leaves the article.
