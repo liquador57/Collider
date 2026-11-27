@@ -1,8 +1,11 @@
 import { apiClient } from "./api.ts";
 import { summaryCache, type CacheEntry } from "./cache.ts";
 import { DEVICE, ext, getConfig, TARGET } from "./ext.ts";
+import { obsidianClient } from "./obsidian.ts";
+import { syncOnce, type SyncResult } from "./sync.ts";
 
 const cache = summaryCache(ext.storage.local);
+const action = ext.action ?? ext.browserAction;
 const inflight = new Map<string, Promise<any>>();
 
 async function api() {
@@ -49,9 +52,32 @@ async function saveTab(tabId: number) {
   await afterSave();
 }
 
-/** Replaced by Obsidian sync on the laptop (Task 5). */
-let afterSave: () => Promise<void> = async () => {};
-export function onAfterSave(fn: () => Promise<void>) { afterSave = fn; }
+// ---- Obsidian sync (laptop only) ----
+let syncing: Promise<SyncResult> | null = null;
+
+async function runSync(): Promise<SyncResult> {
+  if (TARGET !== "chrome") return { written: 0, pending: 0, error: "Obsidian sync runs on the laptop." };
+  if (syncing) return syncing;
+  syncing = (async () => {
+    const cfg = await getConfig();
+    if (!cfg.backendUrl || !cfg.token) return { written: 0, pending: 0, error: "Add the backend URL and token first." };
+    if (!cfg.obsidianKey) return { written: 0, pending: 0, error: "Add your Obsidian Local REST API key in settings." };
+    const result = await syncOnce(apiClient(cfg), obsidianClient(cfg.obsidianUrl, cfg.obsidianKey), cfg.folder || "News");
+    await action.setBadgeText({ text: result.pending ? String(result.pending) : "" });
+    if (result.pending) await action.setBadgeBackgroundColor?.({ color: "#7a5800" });
+    return result;
+  })();
+  try { return await syncing; } catch (e) { return { written: 0, pending: 0, error: (e as Error).message }; } finally { syncing = null; }
+}
+
+const afterSave = async () => { await runSync(); };
+
+if (TARGET === "chrome") {
+  ext.alarms.create("collider-sync", { periodInMinutes: 15 });
+  ext.alarms.onAlarm.addListener((a: any) => { if (a.name === "collider-sync") runSync(); });
+  ext.runtime.onStartup.addListener(() => { runSync(); });
+  ext.runtime.onInstalled.addListener(() => { runSync(); });
+}
 
 ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unknown) => void) => {
   const tabId: number | undefined = msg?.tabId ?? sender?.tab?.id;
@@ -66,6 +92,8 @@ ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unkn
       return reply(tabUrl(tabId!).then((u) => cache.get(u)).then((hit) => hit ?? { none: true }));
     case "save":
       return reply(saveTab(tabId!));
+    case "sync-now":
+      return reply(runSync());
     case "open-options":
       return reply(ext.runtime.openOptionsPage());
     case "article-ready":
@@ -78,8 +106,6 @@ ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unkn
   }
   return false;
 });
-
-const action = ext.action ?? ext.browserAction;
 
 if (TARGET === "chrome") {
   // Toolbar button and Alt+Shift+S open the side panel beside the article.
