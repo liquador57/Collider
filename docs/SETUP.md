@@ -52,7 +52,7 @@ To check that it works (it should print `{"ok":true}`):
 curl.exe -H "x-collider-token: your-token" https://YOUR-PROJECT-REF.supabase.co/functions/v1/collider/ping
 ```
 
-**Optional:** to switch models later (when Google or Groq rename them), run `npx supabase secrets set GEMINI_MODEL=... GROQ_MODEL=...`. You don't need to redeploy. The defaults are `gemini-2.5-flash-lite` and `openai/gpt-oss-120b`.
+**Optional:** to switch models later (when Google or Groq rename them), run `npx supabase secrets set GEMINI_MODEL=... GROQ_MODEL=...`. You don't need to redeploy. The defaults are `gemini-3.5-flash-lite` and `openai/gpt-oss-120b`.
 
 ## 3. Laptop: Brave extension
 1. Open `brave://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose the `dist/chrome` folder.

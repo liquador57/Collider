@@ -25,7 +25,7 @@ describe("summarise model chain", () => {
   it("uses Gemini when it answers", async () => {
     const f = fakeFetch(() => geminiOk("Sum."), () => groqOk("x"));
     const r = await summarise(article, "ctx", env, f.fn);
-    expect(r).toEqual({ summary_md: "Sum.", model: "gemini-2.5-flash-lite", fell_back: false });
+    expect(r).toEqual({ summary_md: "Sum.", model: "gemini-3.5-flash-lite", fell_back: false });
     expect(f.calls).toEqual(["gemini"]);
   });
 

@@ -1,5 +1,5 @@
 // All model IDs live here. Override at deploy time with GEMINI_MODEL / GROQ_MODEL secrets.
-export const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite";
+export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 export const DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b";
 
 export const MAX_ARTICLE_CHARS = 60000;
