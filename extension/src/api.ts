@@ -27,6 +27,9 @@ export function nextPacificMidnight(now: Date = new Date()): Date {
   return candidate;
 }
 
+const NOT_COLLIDER =
+  "That address isn't Collider's backend. It should look like https://YOUR-PROJECT.supabase.co/functions/v1/collider";
+
 export function apiClient(cfg: BackendConfig, fetchFn: typeof fetch = fetch.bind(globalThis)) {
   const base = cfg.backendUrl.replace(/\/+$/, "");
 
@@ -45,6 +48,7 @@ export function apiClient(cfg: BackendConfig, fetchFn: typeof fetch = fetch.bind
     let data: any = {};
     let isJson = true;
     try { data = await res.json(); } catch { isJson = false; }
+    if (res.ok && !isJson) throw new Error(NOT_COLLIDER);
     if (res.ok) return data as T;
     // A paused Supabase project answers with an HTML/plain error page, not our JSON.
     if (!isJson && res.status >= 500) throw new Error("Backend paused — open the Supabase dashboard to resume");
@@ -61,7 +65,11 @@ export function apiClient(cfg: BackendConfig, fetchFn: typeof fetch = fetch.bind
       call<SummaryResult>("/summarise", "POST", { ...article, device }),
     save: (article: Article, result: SummaryResult, device: Device) =>
       call<{ note: NoteRecord }>("/save", "POST", { ...article, device, summary_md: result.summary_md, model: result.model }),
-    getSettings: () => call<{ context_paragraph: string }>("/settings"),
+    getSettings: async () => {
+      const s = await call<{ context_paragraph: string }>("/settings");
+      if (typeof s?.context_paragraph !== "string") throw new Error(NOT_COLLIDER);
+      return s;
+    },
     putSettings: (context_paragraph: string) => call<{ context_paragraph: string }>("/settings", "PUT", { context_paragraph }),
     listUnsynced: async () => (await call<{ notes: NoteRecord[] }>("/notes?unsynced=1")).notes,
     markSynced: (ids: string[]) => call<{ ok: true }>("/mark-synced", "POST", { ids }),

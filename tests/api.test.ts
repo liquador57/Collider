@@ -40,6 +40,17 @@ describe("apiClient", () => {
     );
   });
 
+  it("doesn't call a web page (like the Supabase dashboard) a successful connection", async () => {
+    const fn = (async () => new Response("<!doctype html><html>Supabase dashboard</html>", { status: 200 })) as typeof fetch;
+    await expect(apiClient({ backendUrl: "https://supabase.com/dashboard/project/abc", token: "t" }, fn).getSettings())
+      .rejects.toThrow(/isn't Collider's backend.*functions\/v1\/collider/);
+  });
+
+  it("rejects settings replies that don't look like Collider's", async () => {
+    const fn = (async () => new Response(JSON.stringify({ hello: 1 }), { status: 200 })) as typeof fetch;
+    await expect(apiClient(cfg, fn).getSettings()).rejects.toThrow(/isn't Collider's backend/);
+  });
+
   it("explains a wrong token", async () => {
     const f = fake(401, { error: "Wrong or missing Collider token" });
     await expect(apiClient(cfg, f.fn).getSettings()).rejects.toThrow(/token/);
