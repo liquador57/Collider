@@ -1,0 +1,17 @@
+{
+  "manifest_version": 2,
+  "name": "Collider",
+  "version": "1.0.0",
+  "description": "Summarise the news article you're reading, your way, and save it to Obsidian.",
+  "permissions": ["storage", "tabs", "https://*.supabase.co/*"],
+  "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    { "matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
+  "browser_action": { "default_title": "Collider: summarise this article" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "browser_specific_settings": {
+    "gecko": { "id": "collider@personal.local", "strict_min_version": "128.0" },
+    "gecko_android": { "strict_min_version": "128.0" }
+  }
+}

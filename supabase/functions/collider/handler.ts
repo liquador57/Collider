@@ -22,13 +22,14 @@ const json = (status: number, body: unknown) =>
 
 const DEVICES: Device[] = ["laptop", "iphone", "tablet"];
 
-function readArticle(b: any): Article | null {
-  if (!b || typeof b.url !== "string" || typeof b.text !== "string" || !b.text.trim()) return null;
+function readArticle(b: any, needText = true): Article | null {
+  if (!b || typeof b.url !== "string") return null;
+  if (needText && (typeof b.text !== "string" || !b.text.trim())) return null;
   try { new URL(b.url); } catch { return null; }
   return {
     url: b.url,
     title: String(b.title ?? "").trim() || "Untitled",
-    text: b.text,
+    text: typeof b.text === "string" ? b.text : "",
     source: b.source ? String(b.source) : "",
     author: b.author ? String(b.author) : "",
     published_at: b.published_at ? String(b.published_at) : "",
@@ -70,7 +71,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
     if (route === "/save" && req.method === "POST") {
       const b = await body();
-      const article = readArticle(b);
+      const article = readArticle(b, false);
       if (!article || typeof b.summary_md !== "string" || !b.summary_md.trim()) {
         return json(400, { error: "Nothing to save" });
       }

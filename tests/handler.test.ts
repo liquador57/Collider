@@ -99,6 +99,14 @@ describe("collider handler", () => {
     expect((await res.json()).note.summary_md).toBe("Second");
   });
 
+  it("saves without the article text (it isn't stored anyway)", async () => {
+    const body = JSON.stringify({ ...article, text: "", summary_md: "S", model: "m", device: "tablet" });
+    const res = await handle(req("/save", { method: "POST", body }), deps);
+    expect(res.status).toBe(200);
+    expect(store.notes[0]).not.toHaveProperty("text");
+    expect(store.notes[0].device).toBe("tablet");
+  });
+
   it("does not change a note that has already synced", async () => {
     await handle(req("/save", { method: "POST", body: savePayload("First") }), deps);
     await store.markSynced(["1"]);

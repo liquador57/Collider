@@ -1,0 +1,68 @@
+import type { Article, Device, NoteRecord, SummaryResult } from "../../supabase/functions/_shared/types.ts";
+
+export interface BackendConfig {
+  backendUrl: string;
+  token: string;
+}
+
+/** The next midnight in America/Los_Angeles, when Gemini's daily quota resets. */
+export function nextPacificMidnight(now: Date = new Date()): Date {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", {
+      timeZone: "America/Los_Angeles",
+      hourCycle: "h23",
+      year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit",
+    }).formatToParts(now).map((p) => [p.type, p.value]),
+  );
+  const secondsIntoDay = +parts.hour * 3600 + +parts.minute * 60 + +parts.second;
+  const candidate = new Date(now.getTime() + (86400 - secondsIntoDay) * 1000);
+  candidate.setUTCMilliseconds(0);
+  // A DST change today shifts midnight by an hour; nudge to the hour where LA reads 00:00.
+  for (const shift of [0, -3600e3, 3600e3]) {
+    const t = new Date(candidate.getTime() + shift);
+    const h = new Intl.DateTimeFormat("en-US", { timeZone: "America/Los_Angeles", hourCycle: "h23", hour: "2-digit" }).format(t);
+    if (+h === 0) return t;
+  }
+  return candidate;
+}
+
+export function apiClient(cfg: BackendConfig, fetchFn: typeof fetch = fetch.bind(globalThis)) {
+  const base = cfg.backendUrl.replace(/\/+$/, "");
+
+  async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+    if (!base || !cfg.token) throw new Error("Collider isn't set up yet: add the backend URL and token in settings.");
+    let res: Response;
+    try {
+      res = await fetchFn(base + path, {
+        method,
+        headers: { "x-collider-token": cfg.token, ...(body ? { "content-type": "application/json" } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      throw new Error("Can't reach the Collider backend. Check your internet connection.");
+    }
+    let data: any = {};
+    try { data = await res.json(); } catch { /* non-JSON */ }
+    if (res.ok) return data as T;
+    if (res.status === 429 && data.limitReached) {
+      const at = nextPacificMidnight().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      throw new Error(`Free limits reached — resets at ${at}`);
+    }
+    if (res.status === 401) throw new Error("Wrong Collider token: check it in settings.");
+    throw new Error(data.error || `Collider backend error ${res.status}`);
+  }
+
+  return {
+    summarise: (article: Article, device: Device) =>
+      call<SummaryResult>("/summarise", "POST", { ...article, device }),
+    save: (article: Article, result: SummaryResult, device: Device) =>
+      call<{ note: NoteRecord }>("/save", "POST", { ...article, device, summary_md: result.summary_md, model: result.model }),
+    getSettings: () => call<{ context_paragraph: string }>("/settings"),
+    putSettings: (context_paragraph: string) => call<{ context_paragraph: string }>("/settings", "PUT", { context_paragraph }),
+    listUnsynced: async () => (await call<{ notes: NoteRecord[] }>("/notes?unsynced=1")).notes,
+    markSynced: (ids: string[]) => call<{ ok: true }>("/mark-synced", "POST", { ids }),
+  };
+}
+
+export type ApiClient = ReturnType<typeof apiClient>;

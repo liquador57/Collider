@@ -1,0 +1,53 @@
+// Brave side panel: shows the summary beside the article.
+import { ext } from "./ext.ts";
+import { PANEL_CSS, renderPanel, type PanelState } from "./ui.ts";
+
+const style = document.createElement("style");
+style.textContent = PANEL_CSS;
+document.head.appendChild(style);
+const root = document.getElementById("app")!;
+let state: PanelState = { status: "idle" };
+let tabId: number | undefined;
+
+const draw = () => renderPanel(root, state, actions);
+
+async function activeTabId(): Promise<number | undefined> {
+  const [tab] = await ext.tabs.query({ active: true, currentWindow: true });
+  return tab?.id;
+}
+
+const actions = {
+  async summarise(force: boolean) {
+    tabId = await activeTabId();
+    state = { status: "loading" }; draw();
+    const r = await ext.runtime.sendMessage({ type: "summarise-tab", tabId, force });
+    state = r?.error ? { status: "error", error: r.error } : { status: "ready", ...r, saved: r.saved ? "yes" : "no" };
+    draw();
+  },
+  async save() {
+    state = { ...state, saved: "saving", saveError: undefined }; draw();
+    const r = await ext.runtime.sendMessage({ type: "save", tabId });
+    state = r?.error ? { ...state, saved: "no", saveError: r.error } : { ...state, saved: "yes" };
+    draw();
+  },
+  openSettings() { ext.runtime.openOptionsPage(); },
+};
+
+/** On tab switch or page load, show a cached summary if there is one (no quota spent). */
+async function showCachedForActiveTab() {
+  tabId = await activeTabId();
+  const r = await ext.runtime.sendMessage({ type: "cached-for-tab", tabId });
+  state = r && !r.none && !r.error ? { status: "ready", ...r, saved: r.saved ? "yes" : "no" } : { status: "idle" };
+  draw();
+}
+
+ext.tabs.onActivated.addListener(showCachedForActiveTab);
+ext.tabs.onUpdated.addListener((id: number, info: any) => {
+  if (id === tabId && info.status === "complete") showCachedForActiveTab();
+});
+ext.runtime.onMessage.addListener((msg: any) => {
+  if (msg?.type === "panel-summarise") actions.summarise(false);
+});
+
+// Opening the panel (toolbar or Alt+Shift+S) summarises the current article straight away.
+actions.summarise(false);

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Collider settings</title>
+  <style>
+    :root { color-scheme: light dark; --bg: #fff; --fg: #1d1d1f; --muted: #666; --line: #d0d0d5; --card: #f6f6f8; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #1c1c1e; --fg: #f2f2f7; --muted: #aeaeb2; --line: #3a3a3c; --card: #2c2c2e; } }
+    body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg);
+      max-width: 640px; margin: 0 auto; padding: 16px; }
+    h1 { font-size: 22px; margin: 4px 0 16px; }
+    section { background: var(--card); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+    h2 { font-size: 16px; margin: 0 0 8px; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+    input[type=text], input[type=password], textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px 10px;
+      border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+    textarea { min-height: 140px; resize: vertical; }
+    .check { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--fg); font-size: 14px; }
+    button { font: inherit; margin-top: 12px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--fg);
+      background: var(--fg); color: var(--bg); cursor: pointer; }
+    .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
+    .ok { color: #1f8a3b; font-size: 13px; margin-left: 8px; } .err { color: #c0392b; font-size: 13px; margin-left: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Collider settings</h1>
+
+  <section>
+    <h2>Connection</h2>
+    <label for="backendUrl">Backend URL</label>
+    <input id="backendUrl" type="text" placeholder="https://YOUR-PROJECT.supabase.co/functions/v1/collider">
+    <label for="token">Collider token</label>
+    <input id="token" type="password" autocomplete="off">
+    <div class="laptop-only">
+      <label class="check"><input id="autoRun" type="checkbox"> Auto-run: summarise articles as soon as they open</label>
+      <p class="hint">Off by default. It only runs on pages that look like articles, and never twice for the same one.</p>
+    </div>
+    <button id="saveConnection">Save &amp; test</button><span id="connectionStatus"></span>
+  </section>
+
+  <section>
+    <h2>How to summarise (your context paragraph)</h2>
+    <textarea id="context" placeholder="e.g. Five bullet points. Focus on what this means for markets and Malaysia. Skip celebrity gossip."></textarea>
+    <p class="hint">This applies on every device. Keep personal details out of it: on Gemini's free tier, Google may read what's sent.</p>
+    <button id="saveContext">Save context</button><span id="contextStatus"></span>
+  </section>
+
+  <section class="laptop-only">
+    <h2>Obsidian</h2>
+    <label for="obsidianUrl">Local REST API address</label>
+    <input id="obsidianUrl" type="text">
+    <label for="obsidianKey">Local REST API key</label>
+    <input id="obsidianKey" type="password" autocomplete="off">
+    <label for="folder">Folder in your vault</label>
+    <input id="folder" type="text">
+    <p class="hint">Notes arrive while Brave and Obsidian are both open. Collider never changes or deletes a note once it's in your vault.</p>
+    <button id="saveObsidian">Save &amp; sync now</button><span id="obsidianStatus"></span>
+  </section>
+
+  <script src="options.js"></script>
+</body>
+</html>
