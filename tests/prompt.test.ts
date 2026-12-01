@@ -25,4 +25,11 @@ describe("buildPrompt", () => {
     expect(p.user).toContain("x".repeat(MAX_ARTICLE_CHARS) + "[…truncated]");
     expect(p.user).not.toContain("x".repeat(MAX_ARTICLE_CHARS + 1));
   });
+  it("lets the owner's format win over the default takeaway, and forbids repeating it", () => {
+    const p = buildPrompt(article, "One paragraph only.");
+    expect(p.system).toMatch(/owner's instructions .*take priority/i);
+    expect(p.system).toMatch(/never repeat/i);
+    // The owner's instructions come last, so they are the final word.
+    expect(p.system.trim().endsWith("One paragraph only.")).toBe(true);
+  });
 });

@@ -11,4 +11,7 @@ export const FIXED_INSTRUCTION =
   "Summarise only what the article says; don't add facts; if something is unclear, say so.";
 
 export const OUTPUT_GUIDE =
-  "Reply in Markdown. Unless the owner's instructions below say otherwise, start with a one-line takeaway in bold, then the summary.";
+  "Reply in Markdown. By default, start with a one-line takeaway in bold, then the summary. " +
+  "The owner's instructions below take priority over this default: if they set a format, length or style " +
+  "(for example one paragraph), follow them exactly and drop the bold takeaway. " +
+  "Never repeat a point, including restating the takeaway in the summary.";
