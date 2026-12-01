@@ -3,7 +3,9 @@ import { ext, getConfig, setConfig, TARGET } from "./ext.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (id: string, text: string, ok = true) => {
-  const el = $(id); el.textContent = text; el.className = ok ? "ok" : "err";
+  const el = $(id); el.textContent = text;
+  el.className = ""; void el.offsetWidth; // restart the fade so each new message eases in
+  el.className = ok ? "ok" : "err";
 };
 
 async function load() {

@@ -8,28 +8,16 @@
     "storage",
     "tabs",
     "sidePanel",
-    "alarms"
+    "alarms",
+    "scripting"
   ],
   "host_permissions": [
-    "https://*.supabase.co/*",
-    "http://127.0.0.1/*",
-    "https://127.0.0.1/*"
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "side_panel": {
     "default_path": "panel.html"
   },

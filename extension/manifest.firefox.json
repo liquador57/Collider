@@ -6,25 +6,15 @@
   "permissions": [
     "storage",
     "tabs",
-    "https://*.supabase.co/*"
+    "activeTab",
+    "https://*/*",
+    "http://*/*"
   ],
   "background": {
     "scripts": [
       "background.js"
     ]
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "http://*/*",
-        "https://*/*"
-      ],
-      "js": [
-        "content.js"
-      ],
-      "run_at": "document_idle"
-    }
-  ],
   "browser_action": {
     "default_title": "Collider: summarise this article",
     "default_icon": {

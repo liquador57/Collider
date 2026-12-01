@@ -1,9 +1,17 @@
 import { extractArticle } from "./extract.ts";
-import { ext, TARGET } from "./ext.ts";
+import { ext } from "./ext.ts";
 import { PANEL_CSS, renderPanel, type PanelState } from "./ui.ts";
 
+// Injected on demand by the background (see inject.ts), possibly more than once per page:
+// only the first copy listens, so a page never answers twice.
+const w = window as any;
+if (!w.__colliderContent) {
+  w.__colliderContent = true;
+  ext.runtime.onMessage.addListener(onMessage);
+}
+
 // Answer the background's request for the article on this page.
-ext.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r: unknown) => void) => {
+function onMessage(msg: any, _sender: unknown, sendResponse: (r: unknown) => void): boolean {
   if (msg?.type === "extract") {
     try {
       sendResponse({ article: extractArticle(document, location.href) });
@@ -18,19 +26,25 @@ ext.runtime.onMessage.addListener((msg: any, _sender: unknown, sendResponse: (r:
     return true;
   }
   return false;
-});
-
-// Laptop: tell the background a page has loaded. It decides (desktop switch on + auto-summary
-// ticked) whether to summarise. The content script never reads settings or tokens.
-if (TARGET === "chrome" && window.top === window) {
-  setTimeout(() => ext.runtime.sendMessage({ type: "page-loaded" }).catch(() => {}), 1500);
 }
 
 // Tablet (Firefox for Android): an overlay on the page, so the owner never leaves the article.
 let host: HTMLElement | null = null;
 
+const calm = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SHEET = { duration: 280, easing: "cubic-bezier(.2,.7,.2,1)" };
+
+function closeOverlay() {
+  const el = host;
+  host = null;
+  if (!el) return;
+  if (!calm() || !el.animate) { el.remove(); return; }
+  el.animate([{ transform: "none", opacity: 1 }, { transform: "translateY(100%)", opacity: 0.6 }], { ...SHEET, duration: 220, fill: "forwards" })
+    .finished.then(() => el.remove(), () => el.remove());
+}
+
 function showOverlay() {
-  if (host) { host.remove(); host = null; }
+  if (host) { host.remove(); host = null; } // re-opening swaps instantly, no double animation
   host = document.createElement("div");
   host.style.cssText =
     "position:fixed;left:0;right:0;bottom:0;max-height:75vh;z-index:2147483647;overflow:auto;" +
@@ -41,6 +55,8 @@ function showOverlay() {
   const root = document.createElement("div");
   shadow.append(style, root);
   document.documentElement.appendChild(host);
+  // The sheet rises from the bottom edge, like a native share sheet.
+  if (calm() && host.animate) host.animate([{ transform: "translateY(100%)" }, { transform: "none" }], SHEET);
 
   let state: PanelState = { status: "loading" };
   const draw = () => renderPanel(root, state, actions);
@@ -58,7 +74,7 @@ function showOverlay() {
       draw();
     },
     openSettings() { ext.runtime.sendMessage({ type: "open-options" }); },
-    close() { host?.remove(); host = null; },
+    close() { closeOverlay(); },
   };
   actions.summarise(false);
 }

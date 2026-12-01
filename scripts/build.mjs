@@ -13,16 +13,17 @@ for (const target of ["chrome", "firefox"]) {
   rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
   await build({
-    entryPoints: ["background", "content", "panel", "options"].map((n) => join(src, `${n}.ts`)),
+    entryPoints: ["background", "content", "autorun", "panel", "options"].map((n) => join(src, `${n}.ts`)),
     outdir: out,
     bundle: true,
+    minify: true,
     format: "iife",
     target: target === "chrome" ? "chrome116" : "firefox128",
     define: { __TARGET__: JSON.stringify(target) },
     logLevel: "warning",
   });
   cpSync(join(root, "extension", "static"), out, { recursive: true });
-  if (target === "firefox") rmSync(join(out, "panel.html")), rmSync(join(out, "panel.css")), rmSync(join(out, "panel.js")), rmSync(join(out, "off.html"));
+  if (target === "firefox") rmSync(join(out, "panel.html")), rmSync(join(out, "panel.css")), rmSync(join(out, "panel.js")), rmSync(join(out, "off.html")), rmSync(join(out, "autorun.js"));
   cpSync(join(root, "extension", `manifest.${target}.json`), join(out, "manifest.json"));
   console.log(`built dist/${target}`);
 }

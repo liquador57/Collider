@@ -5,6 +5,7 @@ import { DEVICE, ext, getConfig, TARGET } from "./ext.ts";
 import { obsidianClient } from "./obsidian.ts";
 import { syncOnce, type SyncResult } from "./sync.ts";
 import { autoRunAllowed, checkSwitch } from "./switch.ts";
+import { ensureContent, setAutoRunScript } from "./inject.ts";
 
 const cache = summaryCache(ext.storage.local);
 const action = ext.action ?? ext.browserAction;
@@ -14,6 +15,13 @@ const inflight = new Map<string, Promise<any>>();
 // Off by default. While off, Alt+Shift+S, the toolbar panel and auto-summary do nothing.
 const OFF_MESSAGE = "Collider is off. Turn it on with the Collider shortcut on your desktop.";
 let switchOn: boolean | null = null;
+
+/** The page-load hook exists only while auto-summary can actually run, so normal browsing costs nothing. */
+async function updateAutoRunHook() {
+  if (TARGET !== "chrome") return;
+  const cfg = await getConfig();
+  await setAutoRunScript(ext.scripting, autoRunAllowed(switchOn === true, cfg.autoRun)).catch(() => {});
+}
 
 async function applySwitch(on: boolean) {
   await ext.sidePanel?.setOptions?.({ enabled: on }).catch(() => {});
@@ -29,6 +37,7 @@ async function applySwitch(on: boolean) {
     await action.setBadgeText({ text: "off" });
     await action.setBadgeBackgroundColor?.({ color: "#6b6b70" });
   }
+  await updateAutoRunHook();
 }
 
 async function refreshSwitch(): Promise<boolean> {
@@ -62,6 +71,7 @@ export async function summariseTab(tabId: number, force = false): Promise<CacheE
   if (inflight.has(key)) return inflight.get(key)!;
   const job = (async () => {
     let resp: any;
+    await ensureContent(ext, TARGET, tabId);
     try {
       resp = await ext.tabs.sendMessage(tabId, { type: "extract" });
     } catch {
@@ -117,6 +127,9 @@ if (TARGET === "chrome") {
   ensureAlarm(ext.alarms, "collider-switch", 0.5).catch(() => {});
   ext.alarms.onAlarm.addListener((a: any) => { if (a.name === "collider-switch") refreshSwitch(); });
   ext.tabs.onActivated.addListener(() => { refreshSwitch(); });
+  ext.storage.onChanged.addListener((changes: any, area: string) => {
+    if (area === "local" && changes.config) updateAutoRunHook();
+  });
   refreshSwitch();
 }
 
@@ -142,8 +155,9 @@ ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unkn
     case "page-loaded":
       // Auto-summary: only when the desktop switch is on AND auto-summary is ticked in settings.
       if (tabId != null && TARGET === "chrome") {
-        Promise.all([refreshSwitch(), getConfig()])
-          .then(([on, cfg]) => (autoRunAllowed(on, cfg.autoRun) ? summariseTab(tabId) : null))
+        // Check the free local setting first; only then ask the desktop switch.
+        getConfig()
+          .then(async (cfg) => (cfg.autoRun && autoRunAllowed(await refreshSwitch(), true) ? summariseTab(tabId) : null))
           .then((r) => r && action.setBadgeText({ tabId, text: "✓" }))
           .catch(() => {});
       }
@@ -166,6 +180,9 @@ if (TARGET === "chrome") {
 } else {
   // Firefox for Android: show the overlay on the page.
   action.onClicked.addListener((tab: any) => {
-    if (tab?.id) ext.tabs.sendMessage(tab.id, { type: "show-overlay" }).catch(() => {});
+    if (!tab?.id) return;
+    ensureContent(ext, TARGET, tab.id)
+      .then(() => ext.tabs.sendMessage(tab.id, { type: "show-overlay" }))
+      .catch(() => {});
   });
 }

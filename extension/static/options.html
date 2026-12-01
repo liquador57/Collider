@@ -21,6 +21,21 @@
       background: var(--fg); color: var(--bg); cursor: pointer; }
     .hint { font-size: 13px; color: var(--muted); margin: 6px 0 0; }
     .ok { color: #1f8a3b; font-size: 13px; margin-left: 8px; } .err { color: #c0392b; font-size: 13px; margin-left: 8px; }
+    /* Motion: the page settles in once, controls respond softly, status messages fade in. */
+    :root { --ease: cubic-bezier(.2,.7,.2,1); }
+    h1, section { animation: rise .36s var(--ease) both; }
+    section:nth-of-type(1) { animation-delay: 50ms; } section:nth-of-type(2) { animation-delay: 100ms; } section:nth-of-type(3) { animation-delay: 150ms; }
+    @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+    @keyframes fade { from { opacity: 0; } }
+    input[type=text], input[type=password], textarea { transition: border-color .18s var(--ease), box-shadow .18s var(--ease); }
+    input[type=text]:focus, input[type=password]:focus, textarea:focus { outline: none; border-color: #0a58ca; box-shadow: 0 0 0 3px rgba(10,88,202,.18); }
+    button { transition: opacity .18s var(--ease), transform .12s var(--ease); }
+    button:hover { opacity: .86; } button:active { transform: scale(.97); }
+    button:focus-visible { outline: 2px solid #0a58ca; outline-offset: 2px; }
+    .check { transition: opacity .2s var(--ease); } .check:has(input:disabled) { opacity: .55; }
+    .ok, .err, #switchState { animation: fade .25s var(--ease) both; display: inline-block; }
+    #switchState { display: block; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
 </head>
 <body>
