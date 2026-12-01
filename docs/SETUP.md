@@ -4,7 +4,7 @@ Expect about an hour the first time. You'll set up the cloud backend, then each 
 
 ## 1. Get your free keys and accounts
 1. **Gemini key:** go to aistudio.google.com, then **Get API key**, then create a key. Copy it.
-2. **Groq key:** go to console.groq.com, sign up, then **API Keys**, then create a key. Copy it.
+2. **Groq key (optional backup):** go to console.groq.com, sign up, then **API Keys**, then create a key. Copy it. Without it, Collider stops for the day when Gemini's free limit runs out.
 3. **Supabase:** sign up at supabase.com and create a **New project**. The free plan allows 2 active projects. Pick a region near you, such as Singapore. Note the **project ref**: it's the `xxxx` in `https://xxxx.supabase.co`.
 4. **Your Collider token:** make one long random password. In PowerShell:
 
@@ -37,7 +37,13 @@ npx supabase db push
 ```
 
 ```powershell
-npx supabase secrets set GEMINI_API_KEY=your-gemini-key GROQ_API_KEY=your-groq-key COLLIDER_TOKEN=your-token
+npx supabase secrets set GEMINI_API_KEY=your-gemini-key COLLIDER_TOKEN=your-token
+```
+
+If you have a Groq key, add it too:
+
+```powershell
+npx supabase secrets set GROQ_API_KEY=your-groq-key
 ```
 
 ```powershell
@@ -99,7 +105,7 @@ Follow `shortcut/SETUP-iPhone.md`.
 
 ## 7. Keep the backend awake (pick one)
 Supabase pauses free projects after about a week with no use. A daily ping stops that.
-- **GitHub Actions:** push this folder to a **private** GitHub repo and add the repository secrets `COLLIDER_BACKEND` (your backend URL) and `COLLIDER_TOKEN`. The included `.github/workflows/keepalive.yml` runs daily.
+- **GitHub Actions:** push this folder to your own GitHub repo and add the repository secrets `COLLIDER_BACKEND` (your backend URL) and `COLLIDER_TOKEN`. The included `.github/workflows/keepalive.yml` runs daily.
 - **cron-job.org (free):** create a daily job that GETs `YOUR-BACKEND-URL/ping` with the header `x-collider-token: your-token`.
 
 If a device ever says the backend is paused, open the Supabase dashboard and click **Restore project**.
@@ -115,5 +121,5 @@ On Gemini's free tier, Google may use what's sent, including human review, so ke
 - **"Free limits reached — resets at …"**: both free tiers are used up for today. They reset at midnight Pacific time.
 - **"via openai/gpt-oss-120b — Gemini limit reached"**: Gemini's daily limit ran out and Groq took over. Summaries may be slightly less precise.
 - **"Couldn't find an article here"**: the page isn't a single article (a home page, video or gallery).
-- **"Couldn't read this page. Reload it and try again."**: the tab was opened before Collider was installed or updated.
+- **"Couldn't read this page. Reload it and try again."**: a few sites, such as the extension store, block extensions. On a normal article, reload the page and try again.
 - **Notes not arriving in Obsidian**: Obsidian must be open with the Local REST API plugin's HTTP server on. Try Collider settings → **Save & sync now**, which shows the exact error.
