@@ -20,6 +20,7 @@ const CORS = {
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, "content-type": "application/json" } });
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DEVICES: Device[] = ["laptop", "iphone", "tablet"];
 
 function readArticle(b: any, needText = true): Article | null {
@@ -76,9 +77,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         return json(400, { error: "Nothing to save" });
       }
       const hash = await urlHash(article.url);
-      const existing = await deps.store.findByHash(hash);
+      // Two independent database reads: run them together instead of one after the other.
+      const [existing, { context_paragraph }] = await Promise.all([
+        deps.store.findByHash(hash),
+        deps.store.getSettings(),
+      ]);
       if (existing?.synced_to_obsidian_at) return json(200, { note: existing });
-      const { context_paragraph } = await deps.store.getSettings();
       const fields = {
         summary_md: b.summary_md,
         model: String(b.model ?? ""),
@@ -97,7 +101,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         device: DEVICES.includes(b.device) ? b.device : "laptop",
         synced_to_obsidian_at: null,
       };
-      return json(200, { note: await deps.store.insertNote(note) });
+      try {
+        return json(200, { note: await deps.store.insertNote(note) });
+      } catch (e) {
+        // Another device saved the same article a moment earlier (unique url_hash): update that note instead.
+        const raced = await deps.store.findByHash(hash);
+        if (!raced) throw e;
+        if (raced.synced_to_obsidian_at) return json(200, { note: raced });
+        return json(200, { note: await deps.store.updateNote(raced.id!, fields) });
+      }
     }
 
     if (route === "/notes" && req.method === "GET") {
@@ -107,6 +119,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (route === "/mark-synced" && req.method === "POST") {
       const b = await body();
       const ids = Array.isArray(b?.ids) ? b.ids.map(String) : [];
+      if (!ids.every((id: string) => UUID.test(id))) return json(400, { error: "Those aren't note ids" });
       await deps.store.markSynced(ids);
       return json(200, { ok: true });
     }

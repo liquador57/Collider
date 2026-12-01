@@ -12,7 +12,7 @@ function memoryStore(): Store & { notes: NoteRecord[]; context: string } {
     async getSettings() { return { context_paragraph: s.context }; },
     async putSettings(ctx: string) { s.context = ctx; },
     async findByHash(h: string) { return s.notes.find((n) => n.url_hash === h) ?? null; },
-    async insertNote(n: NoteRecord) { const row = { ...n, id: String(++id) }; s.notes.push(row); return row; },
+    async insertNote(n: NoteRecord) { const row = { ...n, id: `00000000-0000-4000-8000-${String(++id).padStart(12, "0")}` }; s.notes.push(row); return row; },
     async updateNote(nid: string, patch: Partial<NoteRecord>) {
       const n = s.notes.find((x) => x.id === nid)!; Object.assign(n, patch); return n;
     },
@@ -116,7 +116,7 @@ describe("collider handler", () => {
 
   it("does not change a note that has already synced", async () => {
     await handle(req("/save", { method: "POST", body: savePayload("First") }), deps);
-    await store.markSynced(["1"]);
+    await store.markSynced([store.notes[0].id!]);
     const res = await handle(req("/save", { method: "POST", body: savePayload("Second") }), deps);
     expect(store.notes[0].summary_md).toBe("First");
     expect((await res.json()).note.summary_md).toBe("First");
@@ -142,5 +142,26 @@ describe("collider handler", () => {
 
   it("returns 404 for unknown routes", async () => {
     expect((await handle(req("/nope"), deps)).status).toBe(404);
+  });
+  it("handles two devices saving the same article at the same moment", async () => {
+    // The other request inserts first, so our insert hits the unique url_hash constraint.
+    const realInsert = store.insertNote.bind(store);
+    let raced = false;
+    store.insertNote = async (n) => {
+      if (!raced) { raced = true; await realInsert({ ...n, summary_md: "other device" }); throw new Error("Database error 409: duplicate key"); }
+      return realInsert(n);
+    };
+    const res = await handle(req("/save", { method: "POST", body: JSON.stringify({ ...article, summary_md: "mine" }) }), deps);
+    expect(res.status).toBe(200);
+    expect((await res.json()).note.summary_md).toBe("mine");
+    expect(store.notes).toHaveLength(1);
+  });
+
+  it("rejects note ids that aren't ids instead of failing with a database error", async () => {
+    let called = false;
+    store.markSynced = async () => { called = true; };
+    const res = await handle(req("/mark-synced", { method: "POST", body: JSON.stringify({ ids: ["not-a-uuid"] }) }), deps);
+    expect(res.status).toBe(400);
+    expect(called).toBe(false);
   });
 });
