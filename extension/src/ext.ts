@@ -11,6 +11,8 @@ export interface ExtConfig {
   obsidianUrl: string;
   obsidianKey: string;
   folder: string;
+  /** Highlight the article's key passages on the page. */
+  highlights: boolean;
 }
 
 export const DEFAULT_CONFIG: ExtConfig = {
@@ -20,6 +22,7 @@ export const DEFAULT_CONFIG: ExtConfig = {
   obsidianUrl: "http://127.0.0.1:27123",
   obsidianKey: "",
   folder: "News",
+  highlights: true,
 };
 
 export async function getConfig(): Promise<ExtConfig> {

@@ -1,5 +1,6 @@
 import { DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GROQ_MAX_ARTICLE_CHARS, TIMEOUT_MS } from "./config.ts";
 import { buildPrompt } from "./prompt.ts";
+import { splitHighlights } from "./highlights.ts";
 import type { Article, SummaryResult } from "./types.ts";
 
 export interface LlmEnv {
@@ -76,7 +77,8 @@ export async function summarise(
       (j) => j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join(""),
       "Gemini",
     );
-    return { summary_md: text, model: geminiModel, fell_back: false };
+    const { summary, highlights } = splitHighlights(text);
+    return { summary_md: summary, model: geminiModel, fell_back: false, highlights };
   } catch (e) {
     if (!(e instanceof Retryable)) throw e;
     geminiLimited = e.limited;
@@ -98,7 +100,8 @@ export async function summarise(
       (j) => j?.choices?.[0]?.message?.content,
       "Groq",
     );
-    return { summary_md: text, model: groqModel, fell_back: true };
+    const { summary, highlights } = splitHighlights(text);
+    return { summary_md: summary, model: groqModel, fell_back: true, highlights };
   } catch (e) {
     if (!(e instanceof Retryable)) throw e;
     const limited = e.limited || geminiLimited;

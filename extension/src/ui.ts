@@ -8,12 +8,21 @@ export interface PanelState {
   error?: string;
   saved?: "no" | "saving" | "yes";
   saveError?: string;
+  /** How many key passages were found and highlighted on the page. */
+  highlighted?: number;
+  highlightsOn?: boolean;
+  /** Which key passages (by index) were found on the page. */
+  foundIdx?: number[];
 }
 
 export interface PanelActions {
   summarise(force: boolean): void;
   save(): void;
   openSettings(): void;
+  toggleHighlights?(): void;
+  nextHighlight?(): void;
+  /** Point at one key passage in the article; scroll = jump the page to it. */
+  focusPoint?(quote: number, scroll: boolean): void;
   close?(): void;
 }
 
@@ -54,6 +63,26 @@ button.btn:focus-visible, .icon:focus-visible { outline: 2px solid #0a58ca; outl
 button.done { animation: done .36s var(--ease); }
 @keyframes done { 0% { transform: scale(.96); } 60% { transform: scale(1.02); } 100% { transform: none; } }
 .err { animation: fade .2s var(--ease) both; }
+.hl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 10px; font-size: 13px; color: #555; }
+.hl-text { flex: 1; min-width: 0; }
+.hl-dot { width: 10px; height: 10px; border-radius: 3px; background: rgba(255, 196, 0, .55); flex: none; }
+.hl.off .hl-dot { background: #d0d0d5; }
+button.link { font: inherit; font-size: 13px; border: 0; background: none; padding: 2px 4px; color: #0a58ca; cursor: pointer;
+  border-radius: 4px; transition: background-color .18s var(--ease); }
+button.link:hover { background: rgba(10, 88, 202, .08); }
+button.link:focus-visible { outline: 2px solid #0a58ca; outline-offset: 1px; }
+.kps { margin-top: 6px; font-size: 13px; }
+.kps summary { cursor: pointer; color: #555; list-style: none; padding: 2px 0; }
+.kps summary::before { content: "▸"; display: inline-block; margin-right: 6px; transition: transform .18s var(--ease); }
+.kps[open] summary::before { transform: rotate(90deg); }
+.kps ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+.kps[open] ol { animation: rise .26s var(--ease) both; }
+a.kp { color: inherit; text-decoration: none; border-radius: 4px; padding: 1px 3px; margin: -1px -3px;
+  background: linear-gradient(rgba(255, 196, 0, .28), rgba(255, 196, 0, .28)) no-repeat 0 100% / 0 100%;
+  transition: background-size .25s var(--ease); }
+a.kp:hover, a.kp:focus-visible { background-size: 100% 100%; outline: none; }
+.kps li.missing { color: #8e8e93; }
+.view.enter .hl { animation: rise .34s var(--ease) both; animation-delay: calc(13 * 45ms + 40ms); }
 .loading { display: grid; gap: 8px; }
 .skel { height: 11px; border-radius: 6px; background: linear-gradient(90deg, var(--skel) 0%, var(--skel-hi) 50%, var(--skel) 100%);
   background-size: 200% 100%; animation: shimmer 1.8s ease-in-out infinite; }
@@ -68,8 +97,31 @@ button.done { animation: done .36s var(--ease); }
   button.btn { background: #2c2c2e; color: #f2f2f7; border-color: #3a3a3c; } button.primary { background: #f2f2f7; color: #1c1c1e; }
   .body a { color: #64a8ff; } .err { color: #ff6961; } .icon { color: #aeaeb2; } .icon:hover { color: #f2f2f7; }
   .collider { --skel: #2c2c2e; --skel-hi: #3a3a3c; }
+  .hl, .kps summary { color: #aeaeb2; } .kps li.missing { color: #636366; }
+  .hl.off .hl-dot { background: #48484a; } button.link { color: #64a8ff; }
+  button.link:hover { background: rgba(100, 168, 255, .12); }
   button.btn:not(:disabled):hover { border-color: #636366; } button.primary:not(:disabled):hover { background: #d1d1d6; border-color: #d1d1d6; }
 }`;
+
+function highlightRow(state: PanelState): string {
+  const total = state.result?.highlights?.length ?? 0;
+  if (!total) return "";
+  if (state.highlightsOn === false) {
+    return `<div class="hl off"><span class="hl-dot"></span><span class="hl-text">Highlights are off</span>
+      <button class="link" data-act="hl-toggle">Show</button></div>`;
+  }
+  const n = state.highlighted ?? 0;
+  if (!n) {
+    return `<div class="hl off"><span class="hl-dot"></span><span class="hl-text">Couldn't find the key passages on this page</span></div>`;
+  }
+  const found = new Set(state.foundIdx ?? []);
+  const points = (state.result?.highlights ?? []).map((q, i) => found.has(i)
+    ? `<li><a class="kp" href="#" data-kp="${i}" title="Show this sentence in the article">${esc(q)}</a></li>`
+    : `<li class="missing" title="Not found on this page">${esc(q)}</li>`).join("");
+  return `<div class="hl"><span class="hl-dot"></span><span class="hl-text">${n} key passage${n === 1 ? "" : "s"} highlighted on the page</span>
+    <button class="link" data-act="hl-next">Next ↓</button><button class="link" data-act="hl-toggle">Hide</button></div>
+    <details class="kps" open><summary>Key points in the article</summary><ol>${points}</ol></details>`;
+}
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
@@ -93,6 +145,7 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
     content = `<h3>${esc(a.title)}</h3>
       <div class="meta">${esc(a.source ?? "")}</div>
       <div class="body">${mdToHtml(r.summary_md)}</div>
+      ${highlightRow(state)}
       <span class="via${r.fell_back ? " fell" : ""}">via ${esc(r.model)}${r.fell_back ? " — Gemini limit reached" : ""}</span>
       ${state.saveError ? `<p class="err">${esc(state.saveError)}</p>` : ""}
       <div class="row">
@@ -111,6 +164,16 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
       ${actions.close ? `<button class="icon" title="Close" data-act="close">✕</button>` : ""}
     </div><div class="view${fresh ? " enter" : ""}">${content}</div></div>`;
   root.querySelectorAll<HTMLElement>(".body > *, .body li").forEach((el, i) => el.style.setProperty("--i", String(i)));
+  // Key points: hovering one shows its sentence in the article (after a short pause, so moving the
+  // mouse across the list doesn't jerk the page); clicking jumps there straight away.
+  root.querySelectorAll<HTMLElement>("[data-kp]").forEach((el) => {
+    const i = Number(el.dataset.kp);
+    let t: ReturnType<typeof setTimeout> | undefined;
+    el.addEventListener("mouseenter", () => { t = setTimeout(() => actions.focusPoint?.(i, true), 250); });
+    el.addEventListener("mouseleave", () => clearTimeout(t));
+    el.addEventListener("focus", () => actions.focusPoint?.(i, true));
+    el.addEventListener("click", (e) => { e.preventDefault(); clearTimeout(t); actions.focusPoint?.(i, true); });
+  });
   if (justSaved && state.status === "ready") root.querySelector('[data-act="save"]')?.classList.add("done");
   root.querySelectorAll<HTMLElement>("[data-act]").forEach((el) => {
     el.addEventListener("click", () => {
@@ -120,6 +183,8 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
       else if (act === "save") actions.save();
       else if (act === "settings") actions.openSettings();
       else if (act === "close") actions.close?.();
+      else if (act === "hl-toggle") actions.toggleHighlights?.();
+      else if (act === "hl-next") actions.nextHighlight?.();
     });
   });
 }

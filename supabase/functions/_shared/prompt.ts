@@ -1,4 +1,4 @@
-import { FIXED_INSTRUCTION, MAX_ARTICLE_CHARS, OUTPUT_GUIDE } from "./config.ts";
+import { FIXED_INSTRUCTION, HIGHLIGHT_GUIDE, MAX_ARTICLE_CHARS, OUTPUT_GUIDE } from "./config.ts";
 import type { Article } from "./types.ts";
 
 export function buildPrompt(
@@ -10,6 +10,7 @@ export function buildPrompt(
   const system = [
     FIXED_INSTRUCTION,
     OUTPUT_GUIDE,
+    HIGHLIGHT_GUIDE,
     ctx ? `The owner's instructions for how to summarise:\n${ctx}` : "",
   ].filter(Boolean).join("\n\n");
 

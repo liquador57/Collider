@@ -13,6 +13,8 @@ export interface SummaryResult {
   summary_md: string;
   model: string;
   fell_back: boolean;
+  /** Key passages copied word for word from the article, for highlighting on the page. */
+  highlights?: string[];
 }
 
 export interface NoteRecord {

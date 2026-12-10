@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { parseHTML } from "linkedom";
 import { PANEL_CSS, renderPanel, type PanelState } from "../extension/src/ui.ts";
 
@@ -53,5 +53,57 @@ describe("panel animations", () => {
 
   it("turns all motion off for people who ask their system for less motion", () => {
     expect(PANEL_CSS).toMatch(/prefers-reduced-motion:\s*reduce/);
+  });
+});
+
+describe("key points", () => {
+  const withPoints = (): PanelState => ({
+    ...ready(),
+    result: { summary_md: "S.", model: "m", fell_back: false, highlights: ["First key sentence here.", "Second key sentence here.", "Third one the page lacks."] },
+    highlighted: 2, foundIdx: [0, 1], highlightsOn: true,
+  });
+
+  it("lists the key points, linking only the ones found in the article", () => {
+    const r = root();
+    renderPanel(r, withPoints(), noop);
+    expect([...r.querySelectorAll("[data-kp]")].map((a) => a.textContent)).toEqual(["First key sentence here.", "Second key sentence here."]);
+    expect(r.querySelector(".kps li.missing")!.textContent).toBe("Third one the page lacks.");
+    expect(r.querySelector(".hl-text")!.textContent).toContain("2 key passages highlighted");
+  });
+
+  it("hovering a point shows its sentence in the article after a short pause", () => {
+    vi.useFakeTimers();
+    const seen: [number, boolean][] = [];
+    const r = root();
+    renderPanel(r, withPoints(), { ...noop, focusPoint: (i: number, s: boolean) => seen.push([i, s]) });
+    const link = r.querySelector('[data-kp="1"]')!;
+    link.dispatchEvent(new (link.ownerDocument.defaultView as any).Event("mouseenter"));
+    vi.advanceTimersByTime(100);
+    expect(seen).toEqual([]);
+    vi.advanceTimersByTime(200);
+    expect(seen).toEqual([[1, true]]);
+    vi.useRealTimers();
+  });
+
+  it("moving the mouse straight past a point doesn't jump the page", () => {
+    vi.useFakeTimers();
+    const seen: number[] = [];
+    const r = root();
+    renderPanel(r, withPoints(), { ...noop, focusPoint: (i: number) => seen.push(i) });
+    const link = r.querySelector('[data-kp="0"]')!;
+    const Ev = (link.ownerDocument.defaultView as any).Event;
+    link.dispatchEvent(new Ev("mouseenter"));
+    vi.advanceTimersByTime(100);
+    link.dispatchEvent(new Ev("mouseleave"));
+    vi.advanceTimersByTime(500);
+    expect(seen).toEqual([]);
+    vi.useRealTimers();
+  });
+
+  it("offers to turn highlights back on when they're off", () => {
+    const r = root();
+    renderPanel(r, { ...withPoints(), highlightsOn: false }, noop);
+    expect(r.querySelector('[data-act="hl-toggle"]')!.textContent).toBe("Show");
+    expect(r.querySelector("[data-kp]")).toBeNull();
   });
 });

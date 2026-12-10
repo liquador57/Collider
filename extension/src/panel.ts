@@ -31,6 +31,13 @@ const actions = {
     draw();
   },
   openSettings() { ext.runtime.openOptionsPage(); },
+  async toggleHighlights() {
+    const on = state.highlightsOn === false;
+    const r = await ext.runtime.sendMessage({ type: "set-highlights", tabId, on });
+    state = { ...state, highlightsOn: on, highlighted: r?.found ?? 0, foundIdx: r?.foundIdx ?? [] }; draw();
+  },
+  nextHighlight() { ext.runtime.sendMessage({ type: "next-highlight", tabId }); },
+  focusPoint(quote: number, scroll: boolean) { ext.runtime.sendMessage({ type: "focus-highlight", tabId, quote, scroll }); },
 };
 
 /** On tab switch or page load, show a cached summary if there is one (no quota spent). */

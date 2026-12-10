@@ -104,6 +104,17 @@ In the panel:
 
 Change the keyboard shortcut at `brave://extensions/shortcuts`.
 
+### Key passages highlighted in the article
+With each summary, Collider also picks the article's 3 to 6 most important sentences and highlights them in soft yellow right on the page (the page itself isn't changed; reloading clears it).
+
+In the panel, under the summary:
+- **Key points in the article** lists those sentences. **Hover** over one (or click it) and the article scrolls to that sentence and briefly deepens its highlight.
+- **Next ↓** steps through the highlights in order.
+- **Hide / Show** turns highlighting off or on. Collider remembers your choice.
+- A point shown in grey couldn't be found on the page (for example, if the site changed the text); it's still listed for reference.
+
+On the tablet the same list appears in the pop-up; tap a point to jump to it.
+
 ### Auto-summary (optional, off by default)
 Tick **Auto-summary** in settings (only possible while Collider is switched on) and every article you open is summarised in the background. A **✓** on the toolbar icon means a summary is ready; click the icon to read it. Leave it off if you want to save your free daily allowance for the articles you choose.
 

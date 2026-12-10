@@ -1,7 +1,7 @@
 import { ensureAlarm } from "./alarm.ts";
 import { apiClient } from "./api.ts";
 import { summaryCache, type CacheEntry } from "./cache.ts";
-import { DEVICE, ext, getConfig, TARGET } from "./ext.ts";
+import { DEVICE, ext, getConfig, setConfig, TARGET } from "./ext.ts";
 import { obsidianClient } from "./obsidian.ts";
 import { syncOnce, type SyncResult } from "./sync.ts";
 import { autoRunAllowed, checkSwitch } from "./switch.ts";
@@ -60,7 +60,31 @@ async function tabUrl(tabId: number): Promise<string> {
   return tab.url;
 }
 
-export async function summariseTab(tabId: number, force = false): Promise<CacheEntry & { saved?: boolean }> {
+/** Highlight the summary's key passages in the tab. Returns how many were found on the page. */
+async function applyHighlights(tabId: number, entry: CacheEntry | null): Promise<{ found: number; foundIdx: number[] }> {
+  const none = { found: 0, foundIdx: [] as number[] };
+  const quotes = entry?.result?.highlights ?? [];
+  if (!quotes.length || !(await getConfig()).highlights) return none;
+  try {
+    await ensureContent(ext, TARGET, tabId);
+    const r = await ext.tabs.sendMessage(tabId, { type: "highlight", quotes });
+    return { found: r?.found ?? 0, foundIdx: r?.foundIdx ?? [] };
+  } catch { return none; }
+}
+
+type PanelEntry = CacheEntry & { saved?: boolean; highlighted: number; foundIdx: number[]; highlightsOn: boolean };
+
+async function withHighlights(tabId: number, entry: CacheEntry): Promise<PanelEntry> {
+  const on = (await getConfig()).highlights;
+  const h = on ? await applyHighlights(tabId, entry) : { found: 0, foundIdx: [] };
+  return { ...entry, highlighted: h.found, foundIdx: h.foundIdx, highlightsOn: on };
+}
+
+export async function summariseTab(tabId: number, force = false): Promise<PanelEntry> {
+  return withHighlights(tabId, await summariseOnly(tabId, force));
+}
+
+async function summariseOnly(tabId: number, force = false): Promise<CacheEntry & { saved?: boolean }> {
   if (!(await refreshSwitch())) throw new Error(OFF_MESSAGE);
   const url = await tabUrl(tabId);
   if (!force) {
@@ -150,7 +174,21 @@ ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unkn
     case "summarise-tab":
       return reply(summariseTab(tabId!, !!msg.force));
     case "cached-for-tab":
-      return reply(tabUrl(tabId!).then((u) => cache.get(u)).then((hit) => hit ?? { none: true }));
+      return reply(tabUrl(tabId!).then((u) => cache.get(u))
+        .then((hit) => (hit ? withHighlights(tabId!, hit) : { none: true })));
+    case "set-highlights":
+      return reply((async () => {
+        await setConfig({ highlights: !!msg.on });
+        if (!msg.on) {
+          await ext.tabs.sendMessage(tabId!, { type: "clear-highlights" }).catch(() => {});
+          return { found: 0, foundIdx: [] };
+        }
+        return applyHighlights(tabId!, await cache.get(await tabUrl(tabId!)));
+      })());
+    case "focus-highlight":
+      return reply(ext.tabs.sendMessage(tabId!, { type: "focus-highlight", quote: msg.quote, scroll: msg.scroll }).catch(() => ({ ok: false })));
+    case "next-highlight":
+      return reply(ext.tabs.sendMessage(tabId!, { type: "next-highlight" }).catch(() => ({ index: -1 })));
     case "save":
       return reply(saveTab(tabId!));
     case "sync-now":
