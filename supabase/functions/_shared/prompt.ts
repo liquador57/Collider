@@ -1,4 +1,4 @@
-import { EXPLAIN_GUIDE, EXPLAIN_MAX_WORDS, FIXED_INSTRUCTION, HIGHLIGHT_GUIDE, MAX_ARTICLE_CHARS, OUTPUT_GUIDE } from "./config.ts";
+import { EXPLAIN_GUIDE, EXPLAIN_MAX_WORDS, FIXED_INSTRUCTION, HIGHLIGHT_GUIDE, MAX_ARTICLE_CHARS, OUTPUT_GUIDE, TERMS_GUIDE } from "./config.ts";
 import type { Article, ExplainInput } from "./types.ts";
 
 export function buildPrompt(
@@ -11,6 +11,7 @@ export function buildPrompt(
     FIXED_INSTRUCTION,
     OUTPUT_GUIDE,
     HIGHLIGHT_GUIDE,
+    TERMS_GUIDE,
     ctx ? `The owner's instructions for how to summarise:\n${ctx}` : "",
   ].filter(Boolean).join("\n\n");
 

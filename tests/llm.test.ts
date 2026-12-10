@@ -25,14 +25,14 @@ describe("summarise model chain", () => {
   it("uses Gemini when it answers", async () => {
     const f = fakeFetch(() => geminiOk("Sum."), () => groqOk("x"));
     const r = await summarise(article, "ctx", env, f.fn);
-    expect(r).toEqual({ summary_md: "Sum.", model: "gemini-3.5-flash-lite", fell_back: false, highlights: [] });
+    expect(r).toEqual({ summary_md: "Sum.", model: "gemini-3.5-flash-lite", fell_back: false, highlights: [], terms: [] });
     expect(f.calls).toEqual(["gemini"]);
   });
 
   it("falls back to Groq on a Gemini 429", async () => {
     const f = fakeFetch(() => json(429, { error: { status: "RESOURCE_EXHAUSTED" } }), () => groqOk("Groq sum."));
     const r = await summarise(article, "ctx", env, f.fn);
-    expect(r).toEqual({ summary_md: "Groq sum.", model: "openai/gpt-oss-120b", fell_back: true, highlights: [] });
+    expect(r).toEqual({ summary_md: "Groq sum.", model: "openai/gpt-oss-120b", fell_back: true, highlights: [], terms: [] });
   });
 
   it("falls back to Groq on a Gemini 503", async () => {

@@ -20,8 +20,9 @@ export const OUTPUT_GUIDE =
 // copied word for word, so the extension can highlight them on the page.
 export const HIGHLIGHT_MARKER = "===KEY PASSAGES===";
 export const HIGHLIGHT_GUIDE =
-  `After the summary, write a line containing only ${HIGHLIGHT_MARKER}, then the 3 to 6 most important ` +
-  "sentences or phrases from the article, one per line, copied exactly word for word from the article text " +
+  `After the summary, write a line containing only ${HIGHLIGHT_MARKER}, then the most important ` +
+  "sentences or phrases from the article, one per line. Choose how many the article really has: 1 or 2 for a short " +
+  "or simple piece, up to 10 for a long one, and never pad the list. Copy each one exactly word for word from the article text " +
   "(no changes, no quotation marks, no commentary). This section is separate from the summary: the owner's " +
   "format instructions apply only to the summary, and the summary must not mention this section.";
 
@@ -32,3 +33,13 @@ export const EXPLAIN_GUIDE =
   "First say what it means in general. Then, if a sentence from the article is given, say what it means there. " +
   "If it is a name (a person, place or organisation), say who or what it is, and say so when you are not sure. " +
   "Never invent facts; if you don't know, say so briefly.";
+
+// Key terms: words or phrases in the summary that the reader needs to understand it, each with a short note
+// on why it matters in this story. The panel underlines them and shows the note on hover.
+export const TERMS_MARKER = "===KEY TERMS===";
+export const TERMS_GUIDE =
+  `Last, write a line containing only ${TERMS_MARKER}, then the words or phrases in your summary that are essential ` +
+  "for understanding it (names, places, organisations, jargon, earlier events), as many as the summary really needs: " +
+  "none if it is self-explanatory, up to 8 for a dense one. One per line as: term :: note. Write each term exactly as " +
+  "written in the summary. The note gives the article context in at most 30 words: who or what it is and why it matters " +
+  "in this story, using only what the article says. This section, like the key passages, is not part of the summary.";

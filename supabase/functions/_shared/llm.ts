@@ -1,6 +1,6 @@
 import { DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GROQ_MAX_ARTICLE_CHARS, TIMEOUT_MS } from "./config.ts";
 import { buildExplainPrompt, buildPrompt, capWords } from "./prompt.ts";
-import { splitHighlights } from "./highlights.ts";
+import { splitHighlights, splitTerms } from "./highlights.ts";
 import type { Article, ExplainInput, ExplainResult, SummaryResult } from "./types.ts";
 
 export interface LlmEnv {
@@ -120,8 +120,9 @@ export async function summarise(
     env,
     fetchFn,
   );
-  const { summary, highlights } = splitHighlights(r.text);
-  return { summary_md: summary, model: r.model, fell_back: r.fell_back, highlights };
+  const { rest, terms } = splitTerms(r.text);
+  const { summary, highlights } = splitHighlights(rest);
+  return { summary_md: summary, model: r.model, fell_back: r.fell_back, highlights, terms };
 }
 
 /** A short explanation of one word or phrase. Only the term, its sentence, the title and url are sent. */

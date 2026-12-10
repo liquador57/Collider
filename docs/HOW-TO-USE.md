@@ -105,7 +105,7 @@ In the panel:
 Change the keyboard shortcut at `brave://extensions/shortcuts`.
 
 ### Key passages highlighted in the article
-With each summary, Collider also picks the article's 3 to 6 most important sentences and highlights them in soft yellow right on the page (the page itself isn't changed; reloading clears it).
+With each summary, Collider also picks the article's most important sentences (as many as the article really has: a couple for a short piece, up to ten for a long one) and highlights them in soft yellow right on the page (the page itself isn't changed; reloading clears it).
 
 In the panel, under the summary:
 - **Key points in the article** lists those sentences. **Hover** over one (or click it) and the article scrolls to that sentence and briefly deepens its highlight.
@@ -115,12 +115,16 @@ In the panel, under the summary:
 
 On the tablet the same list appears in the pop-up; tap a point to jump to it.
 
+### Underlined terms in the summary
+
+Words in the summary that you need to know to follow the story, such as names, places, organisations, jargon or earlier events, get a dotted underline. Hover over one, or tab to it with the keyboard, to see a short note on who or what it is and why it matters in this story, taken only from the article. How many get underlined depends on the summary: none if it's self-explanatory, up to about eight if it's dense. The notes come with the summary, so they show instantly and cost no extra quota.
+
 ### Explaining words
 
 Don't know a word or name in the article? There are two ways to look it up:
 
 - **Select it.** Highlight one to eight words on the page and a small **Explain** chip appears beside them. Click it to see a short explanation under the words: what the term means in general, then what it means in this article. Press Esc, click elsewhere, or scroll away to close it. The chip works on pages Collider has already summarised, and on the laptop only while Collider is switched on.
-- **Type it.** Under the summary there's an **Explain a word or phrase** box. Type the word and press Enter. Your last five lookups for the article stay in a small **Glossary** list below it.
+- **Type it.** Under the summary there's an **Explain a word or phrase** box. Type the word and press Enter. Every word you look up for the article stays in a small **Glossary** list below it.
 
 Each explanation is at most 60 words. Collider sends the model only the word, the sentence it's in, the article's title and its address, never the whole article. Explanations are remembered, so looking up the same word again in the same article uses no free quota.
 

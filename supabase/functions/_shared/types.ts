@@ -15,6 +15,8 @@ export interface SummaryResult {
   fell_back: boolean;
   /** Key passages copied word for word from the article, for highlighting on the page. */
   highlights?: string[];
+  /** Terms in the summary worth underlining, with a short note on their place in the story. */
+  terms?: KeyTerm[];
 }
 
 export interface NoteRecord {
@@ -47,4 +49,9 @@ export interface ExplainResult {
   explanation_md: string;
   model: string;
   fell_back: boolean;
+}
+
+export interface KeyTerm {
+  term: string;
+  note: string;
 }

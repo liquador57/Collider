@@ -16,10 +16,10 @@ describe("splitHighlights (model reply → summary + key passages)", () => {
     expect(splitHighlights("Just a summary.")).toEqual({ summary: "Just a summary.", highlights: [] });
   });
 
-  it("drops passages that are too short or too long, and keeps at most six", () => {
-    const lines = ["ok", "x".repeat(400), ...Array.from({ length: 8 }, (_, i) => `Important sentence number ${i} here.`)];
+  it("drops passages that are too short or too long, and keeps at most twelve", () => {
+    const lines = ["ok", "x".repeat(400), ...Array.from({ length: 15 }, (_, i) => `Important sentence number ${i} here.`)];
     const r = splitHighlights(`S\n${HIGHLIGHT_MARKER}\n${lines.join("\n")}`);
-    expect(r.highlights).toHaveLength(6);
+    expect(r.highlights).toHaveLength(12);
     expect(r.highlights[0]).toBe("Important sentence number 0 here.");
   });
 

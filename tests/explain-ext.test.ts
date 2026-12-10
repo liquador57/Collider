@@ -105,13 +105,13 @@ describe("panel word lookup", () => {
     renderPanel(r, ready({ explain: { term: "x", status: "error", error: "Free limits reached" } }), { ...base, explain() {} });
     expect(r.querySelector(".ex-out .err")!.textContent).toContain("Free limits reached");
   });
-  it("lists up to 5 earlier lookups in a collapsible Glossary", () => {
+  it("lists every earlier lookup in a collapsible Glossary", () => {
     const r = root();
     const glossary = Array.from({ length: 7 }, (_, i) => ({ term: "w" + i, explanation_md: "m" + i }));
     renderPanel(r, ready({ glossary }), { ...base, explain() {} });
     const g = r.querySelector("details.gl")!;
     expect(g.querySelector("summary")!.textContent).toContain("Glossary");
-    expect(g.querySelectorAll("dt").length).toBe(5);
+    expect(g.querySelectorAll("dt").length).toBe(7);
   });
   it("shows no Explain input without the explain action", () => {
     const r = root();

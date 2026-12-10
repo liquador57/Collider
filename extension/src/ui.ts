@@ -107,6 +107,12 @@ a.kp:hover, a.kp:focus-visible { background-size: 100% 100%; outline: none; }
 .gl dl { margin: 6px 0 0; } .gl dt { font-weight: 600; margin-top: 6px; } .gl dd { margin: 0; color: #444; }
 .gl dd p { margin: 0; }
 .view.enter .ex { animation: rise .34s var(--ease) both; animation-delay: calc(14 * 45ms + 40ms); }
+.body .term { text-decoration: underline dotted rgba(10, 88, 202, .7); text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px; cursor: help; border-radius: 3px; transition: background-color .18s var(--ease); }
+.body .term:hover, .body .term:focus-visible { background: rgba(10, 88, 202, .08); outline: none; }
+.tip { position: fixed; z-index: 10; max-width: 260px; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.45;
+  background: #1d1d1f; color: #f2f2f7; box-shadow: 0 4px 16px rgba(0,0,0,.2); pointer-events: none; animation: fade .15s var(--ease) both; }
+.tip b { display: block; margin-bottom: 2px; }
 @media (prefers-reduced-motion: reduce) {
   .collider *, .collider *::before, .collider *::after { animation: none !important; transition: none !important; }
 }
@@ -116,6 +122,7 @@ a.kp:hover, a.kp:focus-visible { background-size: 100% 100%; outline: none; }
   button.btn { background: #2c2c2e; color: #f2f2f7; border-color: #3a3a3c; } button.primary { background: #f2f2f7; color: #1c1c1e; }
   .body a { color: #64a8ff; } .err { color: #ff6961; } .icon { color: #aeaeb2; } .icon:hover { color: #f2f2f7; }
   .collider { --skel: #2c2c2e; --skel-hi: #3a3a3c; }
+  .body .term { text-decoration-color: rgba(100, 168, 255, .8); } .tip { background: #f2f2f7; color: #1c1c1e; }
   .ex input { border-color: #3a3a3c; } .gl summary { color: #aeaeb2; } .gl dd { color: #d1d1d6; }
   .hl, .kps summary { color: #aeaeb2; } .kps li.missing { color: #636366; }
   .hl.off .hl-dot { background: #48484a; } button.link { color: #64a8ff; }
@@ -150,7 +157,7 @@ function explainBlock(state: PanelState, enabled: boolean): string {
   if (x?.status === "loading") out = `<div class="ex-out"><p class="msg">Looking up “${esc(x.term)}”…</p></div>`;
   else if (x?.status === "error") out = `<div class="ex-out"><p class="err">${esc(x.error ?? "Couldn't explain that")}</p></div>`;
   else if (x?.status === "ready") out = `<div class="ex-out"><p class="ex-term">${esc(x.term)}</p>${mdToHtml(x.explanation_md ?? "")}</div>`;
-  const earlier = (state.glossary ?? []).slice(0, 5);
+  const earlier = state.glossary ?? [];
   const gl = earlier.length
     ? `<details class="gl"><summary>Glossary (${earlier.length})</summary><dl>${earlier
         .map((g) => `<dt>${esc(g.term)}</dt><dd>${mdToHtml(g.explanation_md)}</dd>`).join("")}</dl></details>`
@@ -201,6 +208,8 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
       ${actions.close ? `<button class="icon" title="Close" data-act="close">✕</button>` : ""}
     </div><div class="view${fresh ? " enter" : ""}">${content}</div></div>`;
   root.querySelectorAll<HTMLElement>(".body > *, .body li").forEach((el, i) => el.style.setProperty("--i", String(i)));
+  const body = root.querySelector<HTMLElement>(".body");
+  if (body && r?.terms?.length) underlineTerms(body, r.terms);
   // Key points: hovering one shows its sentence in the article (after a short pause, so moving the
   // mouse across the list doesn't jerk the page); clicking jumps there straight away.
   root.querySelectorAll<HTMLElement>("[data-kp]").forEach((el) => {
@@ -237,5 +246,59 @@ export function withLookup(s: PanelState): PanelState["glossary"] {
   const x = s.explain;
   const list = s.glossary ?? [];
   if (x?.status !== "ready" || !x.explanation_md) return list;
-  return [{ term: x.term, explanation_md: x.explanation_md }, ...list.filter((g) => g.term.toLowerCase() !== x.term.toLowerCase())].slice(0, 5);
+  return [{ term: x.term, explanation_md: x.explanation_md }, ...list.filter((g) => g.term.toLowerCase() !== x.term.toLowerCase())];
+}
+
+/** Underline the first appearance of each key term in the summary. Works on text nodes, so nothing is parsed as HTML. */
+function underlineTerms(body: HTMLElement, terms: { term: string; note: string }[]): void {
+  const doc = body.ownerDocument;
+  const sorted = [...terms].sort((a, b) => b.term.length - a.term.length); // longer phrases win over words inside them
+  for (const t of sorted) {
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${t.term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "iu");
+    const walker = doc.createTreeWalker(body, 4 /* SHOW_TEXT */);
+    for (let n = walker.nextNode() as Text | null; n; n = walker.nextNode() as Text | null) {
+      if (n.parentElement?.closest(".term, a, code")) continue;
+      const m = re.exec(n.nodeValue ?? "");
+      if (!m) continue;
+      const text = n.nodeValue ?? "";
+      const span = doc.createElement("span");
+      span.className = "term";
+      span.tabIndex = 0;
+      span.setAttribute("data-note", t.note);
+      span.setAttribute("data-term", t.term);
+      span.textContent = m[0];
+      const parent = n.parentNode!;
+      parent.insertBefore(doc.createTextNode(text.slice(0, m.index)), n);
+      parent.insertBefore(span, n);
+      parent.insertBefore(doc.createTextNode(text.slice(m.index + m[0].length)), n);
+      parent.removeChild(n);
+      break;
+    }
+  }
+  let tip: HTMLElement | null = null;
+  const hide = () => { tip?.remove(); tip = null; };
+  const show = (el: HTMLElement) => {
+    hide();
+    tip = doc.createElement("div");
+    tip.className = "tip";
+    tip.setAttribute("role", "tooltip");
+    const head = doc.createElement("b");
+    head.textContent = el.getAttribute("data-term") ?? "";
+    tip.append(head, doc.createTextNode(el.getAttribute("data-note") ?? ""));
+    body.append(tip);
+    const r = el.getBoundingClientRect?.();
+    if (!r) return;
+    const w = Math.min(260, (doc.defaultView?.innerWidth ?? 300) - 16);
+    tip.style.left = Math.max(8, Math.min(r.left, (doc.defaultView?.innerWidth ?? 0) - w - 8)) + "px";
+    const below = r.bottom + 6;
+    const h = tip.offsetHeight || 60;
+    tip.style.top = (below + h > (doc.defaultView?.innerHeight ?? 1e9) ? Math.max(8, r.top - h - 6) : below) + "px";
+  };
+  body.querySelectorAll<HTMLElement>(".term").forEach((el) => {
+    el.addEventListener("mouseenter", () => show(el));
+    el.addEventListener("focus", () => show(el));
+    el.addEventListener("mouseleave", hide);
+    el.addEventListener("blur", hide);
+    el.addEventListener("keydown", (e) => { if ((e as KeyboardEvent).key === "Escape") hide(); });
+  });
 }
