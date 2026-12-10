@@ -71,11 +71,18 @@ export async function summariseTab(tabId: number, force = false): Promise<CacheE
   if (inflight.has(key)) return inflight.get(key)!;
   const job = (async () => {
     let resp: any;
-    await ensureContent(ext, TARGET, tabId);
-    try {
-      resp = await ext.tabs.sendMessage(tabId, { type: "extract" });
-    } catch {
-      throw new Error("Couldn't read this page. Reload it and try again.");
+    // Inject the reader and ask it for the article; if nothing answers, inject a fresh copy once more.
+    for (let attempt = 0; ; attempt++) {
+      await ensureContent(ext, TARGET, tabId);
+      try {
+        resp = await ext.tabs.sendMessage(tabId, { type: "extract" });
+        break;
+      } catch (e) {
+        if (attempt >= 1) {
+          console.warn("Collider: the page didn't answer", e);
+          throw new Error("Couldn't read this page. Reload it and try again.");
+        }
+      }
     }
     if (!resp?.article) throw new Error("Couldn't find an article here");
     const result = await (await api()).summarise(resp.article, DEVICE);

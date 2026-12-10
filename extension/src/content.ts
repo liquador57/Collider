@@ -2,13 +2,14 @@ import { extractArticle } from "./extract.ts";
 import { ext } from "./ext.ts";
 import { PANEL_CSS, renderPanel, type PanelState } from "./ui.ts";
 
-// Injected on demand by the background (see inject.ts), possibly more than once per page:
-// only the first copy listens, so a page never answers twice.
+// Injected on demand by the background (see inject.ts), possibly more than once per page.
+// The newest copy always takes over: it removes the previous copy's listener (so a page never
+// answers twice) and registers its own. A copy left behind by an extension reload can't answer,
+// so a "loaded already" flag alone would leave the page silent.
 const w = window as any;
-if (!w.__colliderContent) {
-  w.__colliderContent = true;
-  ext.runtime.onMessage.addListener(onMessage);
-}
+try { if (w.__colliderListener) ext.runtime.onMessage.removeListener(w.__colliderListener); } catch { /* old, dead copy */ }
+w.__colliderListener = onMessage;
+ext.runtime.onMessage.addListener(onMessage);
 
 // Answer the background's request for the article on this page.
 function onMessage(msg: any, _sender: unknown, sendResponse: (r: unknown) => void): boolean {
