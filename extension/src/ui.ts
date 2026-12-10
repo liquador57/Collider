@@ -13,6 +13,10 @@ export interface PanelState {
   highlightsOn?: boolean;
   /** Which key passages (by index) were found on the page. */
   foundIdx?: number[];
+  /** The word lookup currently shown under the input. */
+  explain?: { term: string; status: "loading" | "ready" | "error"; explanation_md?: string; error?: string };
+  /** Earlier lookups for this article, newest first. */
+  glossary?: { term: string; explanation_md: string }[];
 }
 
 export interface PanelActions {
@@ -24,6 +28,8 @@ export interface PanelActions {
   /** Point at one key passage in the article; scroll = jump the page to it. */
   focusPoint?(quote: number, scroll: boolean): void;
   close?(): void;
+  /** Look up a typed word or phrase. */
+  explain?(term: string): void;
 }
 
 export const PANEL_CSS = `
@@ -88,6 +94,19 @@ a.kp:hover, a.kp:focus-visible { background-size: 100% 100%; outline: none; }
   background-size: 200% 100%; animation: shimmer 1.8s ease-in-out infinite; }
 .skel.title { height: 15px; width: 70%; margin-bottom: 4px; } .skel.short { width: 55%; }
 @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+.ex { display: flex; gap: 6px; margin-top: 12px; }
+.ex input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 8px;
+  border: 1px solid #d0d0d5; background: transparent; color: inherit; transition: border-color .18s var(--ease); }
+.ex input:focus { outline: none; border-color: #0a58ca; }
+.ex-out { margin-top: 8px; font-size: 14px; animation: rise .26s var(--ease) both; }
+.ex-out p { margin: 0 0 6px; } .ex-term { font-weight: 600; }
+.gl { margin-top: 8px; font-size: 13px; }
+.gl summary { cursor: pointer; color: #555; list-style: none; padding: 2px 0; }
+.gl summary::before { content: "▸"; display: inline-block; margin-right: 6px; transition: transform .18s var(--ease); }
+.gl[open] summary::before { transform: rotate(90deg); }
+.gl dl { margin: 6px 0 0; } .gl dt { font-weight: 600; margin-top: 6px; } .gl dd { margin: 0; color: #444; }
+.gl dd p { margin: 0; }
+.view.enter .ex { animation: rise .34s var(--ease) both; animation-delay: calc(14 * 45ms + 40ms); }
 @media (prefers-reduced-motion: reduce) {
   .collider *, .collider *::before, .collider *::after { animation: none !important; transition: none !important; }
 }
@@ -97,6 +116,7 @@ a.kp:hover, a.kp:focus-visible { background-size: 100% 100%; outline: none; }
   button.btn { background: #2c2c2e; color: #f2f2f7; border-color: #3a3a3c; } button.primary { background: #f2f2f7; color: #1c1c1e; }
   .body a { color: #64a8ff; } .err { color: #ff6961; } .icon { color: #aeaeb2; } .icon:hover { color: #f2f2f7; }
   .collider { --skel: #2c2c2e; --skel-hi: #3a3a3c; }
+  .ex input { border-color: #3a3a3c; } .gl summary { color: #aeaeb2; } .gl dd { color: #d1d1d6; }
   .hl, .kps summary { color: #aeaeb2; } .kps li.missing { color: #636366; }
   .hl.off .hl-dot { background: #48484a; } button.link { color: #64a8ff; }
   button.link:hover { background: rgba(100, 168, 255, .12); }
@@ -123,6 +143,22 @@ function highlightRow(state: PanelState): string {
     <details class="kps" open><summary>Key points in the article</summary><ol>${points}</ol></details>`;
 }
 
+function explainBlock(state: PanelState, enabled: boolean): string {
+  if (!enabled) return "";
+  const x = state.explain;
+  let out = "";
+  if (x?.status === "loading") out = `<div class="ex-out"><p class="msg">Looking up “${esc(x.term)}”…</p></div>`;
+  else if (x?.status === "error") out = `<div class="ex-out"><p class="err">${esc(x.error ?? "Couldn't explain that")}</p></div>`;
+  else if (x?.status === "ready") out = `<div class="ex-out"><p class="ex-term">${esc(x.term)}</p>${mdToHtml(x.explanation_md ?? "")}</div>`;
+  const earlier = (state.glossary ?? []).slice(0, 5);
+  const gl = earlier.length
+    ? `<details class="gl"><summary>Glossary (${earlier.length})</summary><dl>${earlier
+        .map((g) => `<dt>${esc(g.term)}</dt><dd>${mdToHtml(g.explanation_md)}</dd>`).join("")}</dl></details>`
+    : "";
+  return `<form class="ex"><input type="text" name="term" maxlength="120" placeholder="Explain a word or phrase…"
+      aria-label="Explain a word or phrase" autocomplete="off"><button class="btn">Explain</button></form>${out}${gl}`;
+}
+
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 
 export function renderPanel(root: HTMLElement, state: PanelState, actions: PanelActions): void {
@@ -146,6 +182,7 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
       <div class="meta">${esc(a.source ?? "")}</div>
       <div class="body">${mdToHtml(r.summary_md)}</div>
       ${highlightRow(state)}
+      ${explainBlock(state, !!actions.explain)}
       <span class="via${r.fell_back ? " fell" : ""}">via ${esc(r.model)}${r.fell_back ? " — Gemini limit reached" : ""}</span>
       ${state.saveError ? `<p class="err">${esc(state.saveError)}</p>` : ""}
       <div class="row">
@@ -174,6 +211,12 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
     el.addEventListener("focus", () => actions.focusPoint?.(i, true));
     el.addEventListener("click", (e) => { e.preventDefault(); clearTimeout(t); actions.focusPoint?.(i, true); });
   });
+  root.querySelector<HTMLFormElement>("form.ex")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const input = root.querySelector<HTMLInputElement>("form.ex input");
+    const term = (input?.value ?? "").replace(/\s+/g, " ").trim();
+    if (term) actions.explain?.(term);
+  });
   if (justSaved && state.status === "ready") root.querySelector('[data-act="save"]')?.classList.add("done");
   root.querySelectorAll<HTMLElement>("[data-act]").forEach((el) => {
     el.addEventListener("click", () => {
@@ -187,4 +230,12 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
       else if (act === "hl-next") actions.nextHighlight?.();
     });
   });
+}
+
+/** Move the answer on screen into the glossary (newest first, at most 5, no repeats). */
+export function withLookup(s: PanelState): PanelState["glossary"] {
+  const x = s.explain;
+  const list = s.glossary ?? [];
+  if (x?.status !== "ready" || !x.explanation_md) return list;
+  return [{ term: x.term, explanation_md: x.explanation_md }, ...list.filter((g) => g.term.toLowerCase() !== x.term.toLowerCase())].slice(0, 5);
 }

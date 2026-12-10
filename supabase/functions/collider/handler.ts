@@ -1,6 +1,6 @@
 import { LlmError } from "../_shared/llm.ts";
 import { urlHash } from "../_shared/note.ts";
-import type { Article, Device, NoteRecord, SummaryResult } from "../_shared/types.ts";
+import type { Article, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../_shared/types.ts";
 import type { Store } from "./store.ts";
 
 export interface Deps {
@@ -8,6 +8,7 @@ export interface Deps {
   token: string;
   extractJs: string;
   summariseFn: (article: Article, context: string) => Promise<SummaryResult>;
+  explainFn?: (input: ExplainInput) => Promise<ExplainResult>;
   now?: () => string;
 }
 
@@ -68,6 +69,22 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (!article) return json(400, { error: "Couldn't find an article here" });
       const { context_paragraph } = await deps.store.getSettings();
       return json(200, await deps.summariseFn(article, context_paragraph));
+    }
+
+    if (route === "/explain" && req.method === "POST" && deps.explainFn) {
+      const b = await body();
+      const term = typeof b?.term === "string" ? b.term.replace(/\s+/g, " ").trim() : "";
+      let okUrl = typeof b?.url === "string";
+      try { if (okUrl) new URL(b.url); } catch { okUrl = false; }
+      if (!term || term.length > 120 || !okUrl) return json(400, { error: "Pick a word or short phrase to explain" });
+      // Only these four fields reach the model: never the article text.
+      const input: ExplainInput = {
+        term,
+        sentence: typeof b.sentence === "string" ? b.sentence.replace(/\s+/g, " ").trim().slice(0, 400) : "",
+        title: typeof b.title === "string" ? b.title.trim().slice(0, 300) : "",
+        url: b.url,
+      };
+      return json(200, await deps.explainFn(input));
     }
 
     if (route === "/save" && req.method === "POST") {

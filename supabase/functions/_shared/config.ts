@@ -24,3 +24,11 @@ export const HIGHLIGHT_GUIDE =
   "sentences or phrases from the article, one per line, copied exactly word for word from the article text " +
   "(no changes, no quotation marks, no commentary). This section is separate from the summary: the owner's " +
   "format instructions apply only to the summary, and the summary must not mention this section.";
+
+// Word explanations: a short, plain-English meaning of one word or phrase from the article.
+export const EXPLAIN_MAX_WORDS = 60;
+export const EXPLAIN_GUIDE =
+  `Explain the word or phrase for a general reader in plain English, in at most ${EXPLAIN_MAX_WORDS} words, as Markdown with no heading. ` +
+  "First say what it means in general. Then, if a sentence from the article is given, say what it means there. " +
+  "If it is a name (a person, place or organisation), say who or what it is, and say so when you are not sure. " +
+  "Never invent facts; if you don't know, say so briefly.";

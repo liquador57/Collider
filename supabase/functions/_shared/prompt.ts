@@ -1,5 +1,5 @@
-import { FIXED_INSTRUCTION, HIGHLIGHT_GUIDE, MAX_ARTICLE_CHARS, OUTPUT_GUIDE } from "./config.ts";
-import type { Article } from "./types.ts";
+import { EXPLAIN_GUIDE, EXPLAIN_MAX_WORDS, FIXED_INSTRUCTION, HIGHLIGHT_GUIDE, MAX_ARTICLE_CHARS, OUTPUT_GUIDE } from "./config.ts";
+import type { Article, ExplainInput } from "./types.ts";
 
 export function buildPrompt(
   article: Article,
@@ -27,4 +27,20 @@ export function buildPrompt(
   ].filter(Boolean).join("\n");
 
   return { system, user: `${meta}\n\nArticle:\n${text}` };
+}
+
+export function buildExplainPrompt(i: ExplainInput): { system: string; user: string } {
+  const user = [
+    `Word or phrase: ${i.term}`,
+    i.sentence ? `Sentence from the article: ${i.sentence}` : "",
+    i.title ? `Article title: ${i.title}` : "",
+    `URL: ${i.url}`,
+  ].filter(Boolean).join("\n");
+  return { system: EXPLAIN_GUIDE, user };
+}
+
+/** Keep at most `max` words, in case the model runs long. */
+export function capWords(text: string, max: number = EXPLAIN_MAX_WORDS): string {
+  const words = text.trim().split(/\s+/);
+  return words.length <= max ? text.trim() : words.slice(0, max).join(" ").replace(/[,;:]$/, "") + "…";
 }

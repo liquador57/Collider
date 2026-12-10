@@ -1,7 +1,7 @@
 import { DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GROQ_MAX_ARTICLE_CHARS, TIMEOUT_MS } from "./config.ts";
-import { buildPrompt } from "./prompt.ts";
+import { buildExplainPrompt, buildPrompt, capWords } from "./prompt.ts";
 import { splitHighlights } from "./highlights.ts";
-import type { Article, SummaryResult } from "./types.ts";
+import type { Article, ExplainInput, ExplainResult, SummaryResult } from "./types.ts";
 
 export interface LlmEnv {
   geminiKey: string;
@@ -57,18 +57,20 @@ async function call(
   return text;
 }
 
-export async function summarise(
-  article: Article,
-  context: string,
+type Prompt = { system: string; user: string };
+
+/** Gemini first, then Groq. `prompt(short)` builds the prompt; short = the smaller Groq version. */
+async function runChain(
+  prompt: (short: boolean) => Prompt,
   env: LlmEnv,
-  fetchFn: typeof fetch = fetch,
-): Promise<SummaryResult> {
-  const { system, user } = buildPrompt(article, context);
+  fetchFn: typeof fetch,
+): Promise<{ text: string; model: string; fell_back: boolean }> {
   const geminiModel = env.geminiModel || DEFAULT_GEMINI_MODEL;
   const groqModel = env.groqModel || DEFAULT_GROQ_MODEL;
   let geminiLimited = false;
 
   try {
+    const { system, user } = prompt(false);
     const text = await call(
       fetchFn,
       `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent`,
@@ -77,8 +79,7 @@ export async function summarise(
       (j) => j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join(""),
       "Gemini",
     );
-    const { summary, highlights } = splitHighlights(text);
-    return { summary_md: summary, model: geminiModel, fell_back: false, highlights };
+    return { text, model: geminiModel, fell_back: false };
   } catch (e) {
     if (!(e instanceof Retryable)) throw e;
     geminiLimited = e.limited;
@@ -86,7 +87,7 @@ export async function summarise(
   }
 
   try {
-    const short = buildPrompt(article, context, GROQ_MAX_ARTICLE_CHARS);
+    const short = prompt(true);
     const text = await call(
       fetchFn,
       "https://api.groq.com/openai/v1/chat/completions",
@@ -100,11 +101,32 @@ export async function summarise(
       (j) => j?.choices?.[0]?.message?.content,
       "Groq",
     );
-    const { summary, highlights } = splitHighlights(text);
-    return { summary_md: summary, model: groqModel, fell_back: true, highlights };
+    return { text, model: groqModel, fell_back: true };
   } catch (e) {
     if (!(e instanceof Retryable)) throw e;
     const limited = e.limited || geminiLimited;
     throw new LlmError(limited ? "Free limits reached" : e.message, limited ? 429 : 503, limited);
   }
+}
+
+export async function summarise(
+  article: Article,
+  context: string,
+  env: LlmEnv,
+  fetchFn: typeof fetch = fetch,
+): Promise<SummaryResult> {
+  const r = await runChain(
+    (short) => (short ? buildPrompt(article, context, GROQ_MAX_ARTICLE_CHARS) : buildPrompt(article, context)),
+    env,
+    fetchFn,
+  );
+  const { summary, highlights } = splitHighlights(r.text);
+  return { summary_md: summary, model: r.model, fell_back: r.fell_back, highlights };
+}
+
+/** A short explanation of one word or phrase. Only the term, its sentence, the title and url are sent. */
+export async function explain(input: ExplainInput, env: LlmEnv, fetchFn: typeof fetch = fetch): Promise<ExplainResult> {
+  const p = buildExplainPrompt(input);
+  const r = await runChain(() => p, env, fetchFn);
+  return { term: input.term, explanation_md: capWords(r.text), model: r.model, fell_back: r.fell_back };
 }

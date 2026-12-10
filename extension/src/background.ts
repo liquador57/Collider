@@ -1,6 +1,6 @@
 import { ensureAlarm } from "./alarm.ts";
 import { apiClient } from "./api.ts";
-import { summaryCache, type CacheEntry } from "./cache.ts";
+import { explainCache, summaryCache, type CacheEntry } from "./cache.ts";
 import { DEVICE, ext, getConfig, setConfig, TARGET } from "./ext.ts";
 import { obsidianClient } from "./obsidian.ts";
 import { syncOnce, type SyncResult } from "./sync.ts";
@@ -8,6 +8,7 @@ import { autoRunAllowed, checkSwitch } from "./switch.ts";
 import { ensureContent, setAutoRunScript } from "./inject.ts";
 
 const cache = summaryCache(ext.storage.local);
+const explained = explainCache(ext.storage.local);
 const action = ext.action ?? ext.browserAction;
 const inflight = new Map<string, Promise<any>>();
 
@@ -118,6 +119,25 @@ async function summariseOnly(tabId: number, force = false): Promise<CacheEntry &
   try { return await job; } finally { inflight.delete(key); }
 }
 
+/** Explain one word or phrase from the article in this tab. Sends only the term, its sentence, the title and url. */
+async function explainTerm(tabId: number, term: string, sentence: string) {
+  if (!(await refreshSwitch())) throw new Error(OFF_MESSAGE);
+  const url = await tabUrl(tabId);
+  const hit = await explained.get(term, url);
+  if (hit) return hit;
+  const key = "explain:" + url + "\n" + term.toLowerCase();
+  if (inflight.has(key)) return inflight.get(key)!;
+  const job = (async () => {
+    const tab = await ext.tabs.get(tabId);
+    const title = (await cache.get(url))?.article?.title || tab?.title || "";
+    const result = await (await api()).explain({ term, sentence: String(sentence ?? "").slice(0, 400), title, url });
+    await explained.put(term, url, result);
+    return result;
+  })();
+  inflight.set(key, job);
+  try { return await job; } finally { inflight.delete(key); }
+}
+
 async function saveTab(tabId: number) {
   const url = await tabUrl(tabId);
   const hit = await cache.get(url);
@@ -189,6 +209,8 @@ ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unkn
       return reply(ext.tabs.sendMessage(tabId!, { type: "focus-highlight", quote: msg.quote, scroll: msg.scroll }).catch(() => ({ ok: false })));
     case "next-highlight":
       return reply(ext.tabs.sendMessage(tabId!, { type: "next-highlight" }).catch(() => ({ index: -1 })));
+    case "explain":
+      return reply(explainTerm(tabId!, String(msg.term ?? ""), String(msg.sentence ?? "")));
     case "save":
       return reply(saveTab(tabId!));
     case "sync-now":

@@ -1,7 +1,9 @@
 import { extractArticle } from "./extract.ts";
 import { locateQuotes } from "./highlight.ts";
 import { ext } from "./ext.ts";
-import { PANEL_CSS, renderPanel, type PanelState } from "./ui.ts";
+import { PANEL_CSS, renderPanel, withLookup, type PanelState } from "./ui.ts";
+import { chipTerm, sentenceAround } from "./explain.ts";
+import { mdToHtml } from "./markdown.ts";
 
 // Injected on demand by the background (see inject.ts), possibly more than once per page.
 // The newest copy always takes over: it removes the previous copy's listener (so a page never
@@ -188,7 +190,154 @@ function showOverlay() {
     },
     nextHighlight() { nextHighlight(); },
     focusPoint(i: number, scroll: boolean) { focusQuote(i, scroll); },
+    async explain(term: string) {
+      state = { ...state, glossary: withLookup(state), explain: { term, status: "loading" } }; draw();
+      const r = await ext.runtime.sendMessage({ type: "explain", term, sentence: "" });
+      state = r?.error
+        ? { ...state, explain: { term, status: "error", error: r.error } }
+        : { ...state, explain: { term: r.term ?? term, status: "ready", explanation_md: r.explanation_md } };
+      draw();
+    },
     close() { closeOverlay(); },
   };
   actions.summarise(false);
 }
+
+// ---- Explain a word: select 1–8 words and an "Explain" chip appears beside them ----
+// One shadow host for the chip and its popover; it is removed whenever they close.
+let exHost: HTMLElement | null = null;
+let exRange: Range | null = null;
+let exTimer: ReturnType<typeof setTimeout> | undefined;
+let chipOnly = false;
+// Re-injection replaces the old copy's listeners, like the message listener above.
+if (w.__colliderExplainOff) { try { w.__colliderExplainOff(); } catch { /* old copy */ } }
+
+function closeExplain() {
+  exHost?.remove();
+  exHost = null; exRange = null;
+}
+
+const EX_CSS = `
+.collider { padding: 0; background: transparent; }
+.chip { font: 600 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; border: 0; border-radius: 999px; padding: 6px 10px;
+  background: #1d1d1f; color: #fff; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.2); animation: rise .18s var(--ease) both; }
+.chip:hover { background: #3a3a3c; } .chip:focus-visible { outline: 2px solid #0a58ca; outline-offset: 2px; }
+.pop { width: min(320px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 10px; background: #fff; color: #1d1d1f;
+  box-shadow: 0 6px 24px rgba(0,0,0,.22); font-size: 14px; animation: rise .2s var(--ease) both; }
+.pop p { margin: 0 0 6px; } .pop p:last-child { margin: 0; } .pop .t { font-weight: 600; }
+@media (prefers-color-scheme: dark) { .pop { background: #2c2c2e; color: #f2f2f7; } .chip { background: #f2f2f7; color: #1c1c1e; } }`;
+
+function exMount(): ShadowRoot {
+  closeExplain();
+  exHost = document.createElement("div");
+  exHost.style.cssText = "position:fixed;z-index:2147483647;left:0;top:0;";
+  const shadow = exHost.attachShadow({ mode: "closed" });
+  const style = document.createElement("style");
+  style.textContent = PANEL_CSS + EX_CSS;
+  shadow.append(style);
+  document.documentElement.appendChild(exHost);
+  return shadow;
+}
+
+/** Place the host just below the selection, kept inside the window. */
+function exPlace(width: number) {
+  if (!exHost || !exRange) return;
+  const r = exRange.getBoundingClientRect();
+  const left = Math.max(8, Math.min(r.left, innerWidth - width - 8));
+  const below = r.bottom + 6;
+  exHost.style.left = left + "px";
+  exHost.style.top = (below + 40 > innerHeight ? Math.max(8, r.top - 40) : below) + "px";
+}
+
+function showChip(term: string, range: Range) {
+  const shadow = exMount();
+  exRange = range.cloneRange();
+  chipOnly = true;
+  const wrap = document.createElement("div");
+  wrap.className = "collider";
+  const chip = document.createElement("button");
+  chip.className = "chip";
+  chip.textContent = "Explain";
+  chip.title = `Explain “${term}”`;
+  wrap.append(chip);
+  shadow.append(wrap);
+  exPlace(80);
+  chip.addEventListener("mousedown", (e) => e.preventDefault()); // keep the selection
+  chip.addEventListener("click", () => openExplain(term));
+}
+
+async function openExplain(term: string) {
+  const range = exRange;
+  if (!range) return;
+  const text = (range.startContainer.parentElement?.closest("p,li,blockquote,td,h1,h2,h3,h4,figcaption,div") ?? range.startContainer.parentElement)?.textContent ?? "";
+  let sentence = "";
+  const at = text.indexOf(range.toString());
+  if (at >= 0) sentence = sentenceAround(text, at, range.toString().length);
+  const shadow = exMount();
+  exRange = range;
+  chipOnly = false;
+  const wrap = document.createElement("div");
+  wrap.className = "collider";
+  const pop = document.createElement("div");
+  pop.className = "pop";
+  pop.setAttribute("role", "dialog");
+  pop.setAttribute("aria-label", `Explanation of ${term}`);
+  const head = document.createElement("p");
+  head.className = "t";
+  head.textContent = term;
+  const body = document.createElement("div");
+  body.className = "msg";
+  body.textContent = "Looking it up…";
+  pop.append(head, body);
+  wrap.append(pop);
+  shadow.append(wrap);
+  exPlace(320);
+  const myHost = exHost;
+  const r = await ext.runtime.sendMessage({ type: "explain", term, sentence }).catch((e: Error) => ({ error: e.message }));
+  if (exHost !== myHost) return; // closed meanwhile
+  if (r?.error) { body.className = "err"; body.textContent = r.error; }
+  else { body.className = ""; body.innerHTML = mdToHtml(r?.explanation_md ?? ""); } // mdToHtml escapes everything first
+  exPlace(320);
+}
+
+function onSelect(e: Event) {
+  if (exHost && e.composedPath().includes(exHost)) return; // a click on the chip or popover itself
+  if ((e as KeyboardEvent).key === "Escape") return; // Esc just closed it; don't bring the chip back
+  clearTimeout(exTimer);
+  exTimer = setTimeout(async () => {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) { closeExplainIfChip(); return; }
+    const range = sel.getRangeAt(0);
+    const anchor = range.commonAncestorContainer instanceof Element ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
+    if (anchor && host?.contains(anchor)) return;
+    const term = chipTerm(sel.toString(), anchor);
+    if (!term) { closeExplainIfChip(); return; }
+    // Laptop: no chip while the desktop switch is off.
+    const s = await ext.runtime.sendMessage({ type: "switch-state" }).catch(() => null);
+    if (!s?.on) return;
+    showChip(term, range);
+  }, 250);
+}
+
+function closeExplainIfChip() { if (exHost && chipOnly) closeExplain(); }
+
+const onDown = (e: Event) => { if (exHost && !e.composedPath().includes(exHost)) closeExplain(); };
+const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeExplain(); };
+const onScroll = () => {
+  if (!exHost || !exRange) return;
+  const r = exRange.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > innerHeight) closeExplain(); else exPlace(exHost.offsetWidth || 80);
+};
+document.addEventListener("mouseup", onSelect);
+document.addEventListener("keyup", onSelect);
+document.addEventListener("mousedown", onDown, true);
+document.addEventListener("keydown", onKey, true);
+addEventListener("scroll", onScroll, { passive: true, capture: true });
+w.__colliderExplainOff = () => {
+  closeExplain();
+  document.removeEventListener("mouseup", onSelect);
+  document.removeEventListener("keyup", onSelect);
+  document.removeEventListener("mousedown", onDown, true);
+  document.removeEventListener("keydown", onKey, true);
+  removeEventListener("scroll", onScroll, { capture: true } as any);
+};

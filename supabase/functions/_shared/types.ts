@@ -32,3 +32,19 @@ export interface NoteRecord {
   saved_at: string;
   synced_to_obsidian_at: string | null;
 }
+
+/** What /explain sends the model: never the article text. */
+export interface ExplainInput {
+  term: string;
+  /** The sentence the term appears in (at most 400 characters), or "" for a typed lookup. */
+  sentence: string;
+  title: string;
+  url: string;
+}
+
+export interface ExplainResult {
+  term: string;
+  explanation_md: string;
+  model: string;
+  fell_back: boolean;
+}

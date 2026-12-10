@@ -115,6 +115,15 @@ In the panel, under the summary:
 
 On the tablet the same list appears in the pop-up; tap a point to jump to it.
 
+### Explaining words
+
+Don't know a word or name in the article? There are two ways to look it up:
+
+- **Select it.** Highlight one to eight words on the page and a small **Explain** chip appears beside them. Click it to see a short explanation under the words: what the term means in general, then what it means in this article. Press Esc, click elsewhere, or scroll away to close it. The chip works on pages Collider has already summarised, and on the laptop only while Collider is switched on.
+- **Type it.** Under the summary there's an **Explain a word or phrase** box. Type the word and press Enter. Your last five lookups for the article stay in a small **Glossary** list below it.
+
+Each explanation is at most 60 words. Collider sends the model only the word, the sentence it's in, the article's title and its address, never the whole article. Explanations are remembered, so looking up the same word again in the same article uses no free quota.
+
 ### Auto-summary (optional, off by default)
 Tick **Auto-summary** in settings (only possible while Collider is switched on) and every article you open is summarised in the background. A **✓** on the toolbar icon means a summary is ready; click the icon to read it. Leave it off if you want to save your free daily allowance for the articles you choose.
 
