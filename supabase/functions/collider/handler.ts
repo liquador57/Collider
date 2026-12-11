@@ -1,6 +1,6 @@
 import { LlmError } from "../_shared/llm.ts";
 import { urlHash } from "../_shared/note.ts";
-import type { Article, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../_shared/types.ts";
+import type { Article, CategoriseInput, CategoriseResult, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../_shared/types.ts";
 import type { Store } from "./store.ts";
 
 export interface Deps {
@@ -9,6 +9,7 @@ export interface Deps {
   extractJs: string;
   summariseFn: (article: Article, context: string) => Promise<SummaryResult>;
   explainFn?: (input: ExplainInput) => Promise<ExplainResult>;
+  categoriseFn?: (input: CategoriseInput) => Promise<CategoriseResult>;
   now?: () => string;
 }
 
@@ -85,6 +86,18 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         url: b.url,
       };
       return json(200, await deps.explainFn(input));
+    }
+
+    if (route === "/categorise" && req.method === "POST" && deps.categoriseFn) {
+      const b = await body();
+      if (typeof b?.summary_md !== "string" || !b.summary_md.trim()) return json(400, { error: "Nothing to categorise" });
+      const input: CategoriseInput = {
+        title: typeof b.title === "string" ? b.title.slice(0, 300) : "",
+        summary_md: b.summary_md.slice(0, 4000),
+        categories: (Array.isArray(b.categories) ? b.categories : [])
+          .filter((c: unknown) => typeof c === "string" && c.trim() && c.length <= 60).slice(0, 100),
+      };
+      return json(200, await deps.categoriseFn(input));
     }
 
     if (route === "/save" && req.method === "POST") {

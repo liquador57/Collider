@@ -17,6 +17,10 @@ export interface PanelState {
   explain?: { term: string; status: "loading" | "ready" | "error"; explanation_md?: string; error?: string };
   /** Earlier lookups for this article, newest first. */
   glossary?: { term: string; explanation_md: string }[];
+  /** The reader's own notes on the article, saved into the Obsidian note. */
+  thoughts?: string;
+  /** Thoughts changed since the note was saved. */
+  thoughtsDirty?: boolean;
 }
 
 export interface PanelActions {
@@ -30,6 +34,8 @@ export interface PanelActions {
   close?(): void;
   /** Look up a typed word or phrase. */
   explain?(term: string): void;
+  /** The reader typed in the My thoughts box. */
+  setThoughts?(text: string): void;
 }
 
 export const PANEL_CSS = `
@@ -113,21 +119,37 @@ a.kp:hover, a.kp:focus-visible { background-size: 100% 100%; outline: none; }
 .tip { position: fixed; z-index: 10; max-width: 260px; padding: 8px 10px; border-radius: 8px; font-size: 13px; line-height: 1.45;
   background: #1d1d1f; color: #f2f2f7; box-shadow: 0 4px 16px rgba(0,0,0,.2); pointer-events: none; animation: fade .15s var(--ease) both; }
 .tip b { display: block; margin-bottom: 2px; }
+.th-label { display: block; margin-top: 14px; font-size: 13px; color: #555; }
+textarea.thoughts { display: block; width: 100%; min-height: 72px; margin-top: 4px; resize: vertical; font: inherit; font-size: 14px;
+  padding: 8px 10px; border-radius: 8px; border: 1px solid #d0d0d5; background: transparent; color: inherit;
+  transition: border-color .18s var(--ease); }
+textarea.thoughts:focus { outline: none; border-color: #0a58ca; }
 @media (prefers-reduced-motion: reduce) {
   .collider *, .collider *::before, .collider *::after { animation: none !important; transition: none !important; }
 }
-@media (prefers-color-scheme: dark) {
-  .collider { background: #1c1c1e; color: #f2f2f7; } .meta, .msg { color: #aeaeb2; }
-  .via { background: #2c2c2e; color: #d1d1d6; } .via.fell { background: #3a3000; color: #ffd60a; }
-  button.btn { background: #2c2c2e; color: #f2f2f7; border-color: #3a3a3c; } button.primary { background: #f2f2f7; color: #1c1c1e; }
-  .body a { color: #64a8ff; } .err { color: #ff6961; } .icon { color: #aeaeb2; } .icon:hover { color: #f2f2f7; }
-  .collider { --skel: #2c2c2e; --skel-hi: #3a3a3c; }
-  .body .term { text-decoration-color: rgba(100, 168, 255, .8); } .tip { background: #f2f2f7; color: #1c1c1e; }
-  .ex input { border-color: #3a3a3c; } .gl summary { color: #aeaeb2; } .gl dd { color: #d1d1d6; }
-  .hl, .kps summary { color: #aeaeb2; } .kps li.missing { color: #636366; }
-  .hl.off .hl-dot { background: #48484a; } button.link { color: #64a8ff; }
-  button.link:hover { background: rgba(100, 168, 255, .12); }
-  button.btn:not(:disabled):hover { border-color: #636366; } button.primary:not(:disabled):hover { background: #d1d1d6; border-color: #d1d1d6; }
+/* ---- OLED dark: true black background so unlit pixels stay off, dim surfaces, no large bright areas ---- */
+.collider { background: #000; color: #e5e5ea; color-scheme: dark; position: relative; isolation: isolate; overflow: hidden;
+  --skel: #121214; --skel-hi: #1c1c1f; }
+.meta, .msg, .hl, .kps summary, .gl summary, .th-label { color: #8e8e93; } .kps li.missing { color: #545458; }
+.via { background: #0e0e10; color: #a1a1a6; } .via.fell { background: #1f1a00; color: #e6c200; }
+button.btn { background: #0b0b0d; color: #e5e5ea; border-color: #2a2a2e; }
+button.btn:not(:disabled):hover { border-color: #48484c; background: #111114; }
+button.primary { background: #d8d8de; color: #000; border-color: #d8d8de; }
+button.primary:not(:disabled):hover { background: #f2f2f7; border-color: #f2f2f7; }
+.body a, button.link { color: #6aa6ff; } button.link:hover { background: rgba(106, 166, 255, .1); }
+.err { color: #ff6961; } .icon { color: #8e8e93; } .icon:hover { color: #e5e5ea; }
+.hl.off .hl-dot { background: #3a3a3c; }
+.body .term { text-decoration-color: rgba(106, 166, 255, .75); } .body .term:hover, .body .term:focus-visible { background: rgba(106, 166, 255, .1); }
+.tip { background: #0e0e10; color: #e5e5ea; border: 1px solid #2a2a2e; box-shadow: 0 6px 20px rgba(0, 0, 0, .8); }
+.ex input, textarea.thoughts { border-color: #2a2a2e; background: #050506; } .gl dd { color: #c7c7cc; }
+/* Background: two faint, slow-drifting glows. Very dim so the screen stays mostly black; off with reduced motion. */
+.collider::before { content: ""; position: absolute; inset: -30%; z-index: -1; pointer-events: none;
+  background: radial-gradient(38% 28% at 22% 12%, rgba(70, 100, 255, .10), transparent 70%),
+    radial-gradient(32% 24% at 82% 62%, rgba(255, 160, 40, .05), transparent 70%),
+    radial-gradient(30% 30% at 38% 96%, rgba(140, 70, 255, .07), transparent 70%);
+  animation: drift 48s ease-in-out infinite alternate; will-change: transform; }
+@keyframes drift { 50% { transform: translate3d(5%, 3%, 0) rotate(6deg); } 100% { transform: translate3d(-4%, 6%, 0) rotate(-5deg); } }
+@media (prefers-reduced-motion: reduce) { .collider::before { animation: none !important; } }
 }`;
 
 function highlightRow(state: PanelState): string {
@@ -184,16 +206,19 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
     content = `<p class="err">${esc(state.error ?? "Something went wrong")}</p>
       <div class="row"><button class="btn" data-act="summarise">Try again</button></div>`;
   } else if (a && r) {
-    const savedLabel = state.saved === "yes" ? "Saved ✓" : state.saved === "saving" ? "Saving…" : "Save to Obsidian";
+    const savedLabel = state.saved === "saving" ? "Saving…" : state.thoughtsDirty ? "Save thoughts to note"
+      : state.saved === "yes" ? "Saved ✓" : "Save to Obsidian";
     content = `<h3>${esc(a.title)}</h3>
       <div class="meta">${esc(a.source ?? "")}</div>
       <div class="body">${mdToHtml(r.summary_md)}</div>
       ${highlightRow(state)}
       ${explainBlock(state, !!actions.explain)}
+      ${actions.setThoughts ? `<label class="th-label" for="collider-thoughts">My thoughts</label>
+        <textarea class="thoughts" id="collider-thoughts" placeholder="Write what you think about this article. It's saved with the note."></textarea>` : ""}
       <span class="via${r.fell_back ? " fell" : ""}">via ${esc(r.model)}${r.fell_back ? " — Gemini limit reached" : ""}</span>
       ${state.saveError ? `<p class="err">${esc(state.saveError)}</p>` : ""}
       <div class="row">
-        <button class="btn primary" data-act="save" ${state.saved && state.saved !== "no" ? "disabled" : ""}>${savedLabel}</button>
+        <button class="btn primary" data-act="save" ${state.saved && state.saved !== "no" && !state.thoughtsDirty ? "disabled" : ""}>${savedLabel}</button>
         <button class="btn" data-act="regenerate">Regenerate</button>
       </div>`;
   }
@@ -226,6 +251,16 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
     const term = (input?.value ?? "").replace(/\s+/g, " ").trim();
     if (term) actions.explain?.(term);
   });
+  const ta = root.querySelector<HTMLTextAreaElement>("textarea.thoughts");
+  if (ta) {
+    ta.value = state.thoughts ?? ""; // set as a value, never as HTML
+    ta.addEventListener("input", () => {
+      actions.setThoughts?.(ta.value);
+      // Don't redraw while typing (that would drop the cursor); just let the note be saved again.
+      const btn = root.querySelector<HTMLButtonElement>('[data-act="save"]');
+      if (btn && state.saved === "yes") { btn.disabled = false; btn.textContent = "Save thoughts to note"; }
+    });
+  }
   if (justSaved && state.status === "ready") root.querySelector('[data-act="save"]')?.classList.add("done");
   root.querySelectorAll<HTMLElement>("[data-act]").forEach((el) => {
     el.addEventListener("click", () => {

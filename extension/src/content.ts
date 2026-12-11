@@ -168,6 +168,11 @@ function showOverlay() {
   if (calm() && host.animate) host.animate([{ transform: "translateY(100%)" }, { transform: "none" }], SHEET);
 
   let state: PanelState = { status: "loading" };
+  let thoughtsTimer: ReturnType<typeof setTimeout> | undefined;
+  const flushThoughts = async () => {
+    clearTimeout(thoughtsTimer);
+    if (state.status === "ready") await ext.runtime.sendMessage({ type: "set-thoughts", text: state.thoughts ?? "" });
+  };
   const draw = () => renderPanel(root, state, actions);
   const actions = {
     async summarise(force: boolean) {
@@ -177,9 +182,10 @@ function showOverlay() {
       draw();
     },
     async save() {
+      await flushThoughts();
       state = { ...state, saved: "saving", saveError: undefined }; draw();
       const r = await ext.runtime.sendMessage({ type: "save" });
-      state = r.error ? { ...state, saved: "no", saveError: r.error } : { ...state, saved: "yes" };
+      state = r.error ? { ...state, saved: "no", saveError: r.error } : { ...state, saved: "yes", thoughtsDirty: false };
       draw();
     },
     openSettings() { ext.runtime.sendMessage({ type: "open-options" }); },
@@ -190,6 +196,11 @@ function showOverlay() {
     },
     nextHighlight() { nextHighlight(); },
     focusPoint(i: number, scroll: boolean) { focusQuote(i, scroll); },
+    setThoughts(text: string) {
+      state = { ...state, thoughts: text, thoughtsDirty: state.saved === "yes" || state.thoughtsDirty };
+      clearTimeout(thoughtsTimer);
+      thoughtsTimer = setTimeout(flushThoughts, 500);
+    },
     async explain(term: string) {
       state = { ...state, glossary: withLookup(state), explain: { term, status: "loading" } }; draw();
       const r = await ext.runtime.sendMessage({ type: "explain", term, sentence: "" });

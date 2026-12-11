@@ -11,6 +11,8 @@ export interface CacheEntry {
   article: Article;
   result: SummaryResult;
   saved?: boolean;
+  /** The reader's own notes on the article. */
+  thoughts?: string;
   at?: number;
 }
 

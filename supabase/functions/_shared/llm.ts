@@ -1,7 +1,8 @@
 import { DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GROQ_MAX_ARTICLE_CHARS, TIMEOUT_MS } from "./config.ts";
-import { buildExplainPrompt, buildPrompt, capWords } from "./prompt.ts";
+import { buildCategoryPrompt, buildExplainPrompt, buildPrompt, capWords } from "./prompt.ts";
 import { splitHighlights, splitTerms } from "./highlights.ts";
-import type { Article, ExplainInput, ExplainResult, SummaryResult } from "./types.ts";
+import { cleanCategory } from "./note.ts";
+import type { Article, CategoriseInput, CategoriseResult, ExplainInput, ExplainResult, SummaryResult } from "./types.ts";
 
 export interface LlmEnv {
   geminiKey: string;
@@ -130,4 +131,13 @@ export async function explain(input: ExplainInput, env: LlmEnv, fetchFn: typeof 
   const p = buildExplainPrompt(input);
   const r = await runChain(() => p, env, fetchFn);
   return { term: input.term, explanation_md: capWords(r.text), model: r.model, fell_back: r.fell_back };
+}
+
+/** Pick the category folder for a saved note: an existing one if it fits, otherwise a new one. */
+export async function categorise(input: CategoriseInput, env: LlmEnv, fetchFn: typeof fetch = fetch): Promise<CategoriseResult> {
+  const p = buildCategoryPrompt(input);
+  const r = await runChain(() => p, env, fetchFn);
+  const category = cleanCategory(r.text, input.categories);
+  if (!category) throw new LlmError("The model didn't name a category", 502);
+  return { category, model: r.model, is_new: !input.categories.includes(category) };
 }

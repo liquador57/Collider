@@ -3,7 +3,7 @@ import { apiClient } from "./api.ts";
 import { explainCache, summaryCache, type CacheEntry } from "./cache.ts";
 import { DEVICE, ext, getConfig, setConfig, TARGET } from "./ext.ts";
 import { obsidianClient } from "./obsidian.ts";
-import { syncOnce, type SyncResult } from "./sync.ts";
+import { syncOnce, updateThoughtsInVault, type SyncResult } from "./sync.ts";
 import { autoRunAllowed, checkSwitch } from "./switch.ts";
 import { ensureContent, setAutoRunScript } from "./inject.ts";
 
@@ -111,7 +111,8 @@ async function summariseOnly(tabId: number, force = false): Promise<CacheEntry &
     }
     if (!resp?.article) throw new Error("Couldn't find an article here");
     const result = await (await api()).summarise(resp.article, DEVICE);
-    const entry = { article: resp.article, result, saved: false };
+    // Regenerating keeps what you wrote in My thoughts.
+    const entry = { article: resp.article, result, saved: false, thoughts: (await cache.get(url))?.thoughts };
     await cache.put(url, entry);
     return entry;
   })();
@@ -142,8 +143,15 @@ async function saveTab(tabId: number) {
   const url = await tabUrl(tabId);
   const hit = await cache.get(url);
   if (!hit) throw new Error("Summarise the article first.");
-  await (await api()).save(hit.article, hit.result, DEVICE);
+  const { note } = await (await api()).save(hit.article, hit.result, DEVICE, hit.thoughts ?? "");
   await cache.put(url, { ...hit, saved: true } as CacheEntry);
+  if (note?.synced_to_obsidian_at) {
+    // Already in the vault: Collider won't rewrite the note, but it does update your thoughts in it.
+    const cfg = await getConfig();
+    if (TARGET !== "chrome" || !cfg.obsidianKey) throw new Error("This note is already in Obsidian. Add your thoughts there, or save them from the laptop.");
+    const found = await updateThoughtsInVault(obsidianClient(cfg.obsidianUrl, cfg.obsidianKey), cfg.folder || "News", note.url_hash, hit.thoughts ?? "");
+    if (!found) throw new Error("Couldn't find this note in your vault. Was it moved or renamed?");
+  }
   await afterSave();
 }
 
@@ -157,7 +165,9 @@ async function runSync(): Promise<SyncResult> {
     const cfg = await getConfig();
     if (!cfg.backendUrl || !cfg.token) return { written: 0, pending: 0, error: "Add the backend URL and token first." };
     if (!cfg.obsidianKey) return { written: 0, pending: 0, error: "Add your Obsidian Local REST API key in settings." };
-    const result = await syncOnce(apiClient(cfg), obsidianClient(cfg.obsidianUrl, cfg.obsidianKey), cfg.folder || "News");
+    const client = apiClient(cfg);
+    const result = await syncOnce(client, obsidianClient(cfg.obsidianUrl, cfg.obsidianKey), cfg.folder || "News",
+      async (note, existing) => (await client.categorise(note.title, note.summary_md, existing)).category);
     if (switchOn) {
       await action.setBadgeText({ text: result.pending ? String(result.pending) : "" });
       if (result.pending) await action.setBadgeBackgroundColor?.({ color: "#7a5800" });
@@ -211,6 +221,12 @@ ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unkn
       return reply(ext.tabs.sendMessage(tabId!, { type: "next-highlight" }).catch(() => ({ index: -1 })));
     case "explain":
       return reply(explainTerm(tabId!, String(msg.term ?? ""), String(msg.sentence ?? "")));
+    case "set-thoughts":
+      return reply((async () => {
+        const url = await tabUrl(tabId!);
+        const hit = await cache.get(url);
+        if (hit) await cache.put(url, { ...hit, thoughts: String(msg.text ?? "").slice(0, 20000) });
+      })());
     case "save":
       return reply(saveTab(tabId!));
     case "sync-now":

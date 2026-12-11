@@ -9,6 +9,12 @@ const root = document.getElementById("app")!;
 let state: PanelState = { status: "idle" };
 let tabId: number | undefined;
 
+let thoughtsTimer: ReturnType<typeof setTimeout> | undefined;
+/** Store what's in the My thoughts box now (it's kept with the cached summary for this article). */
+async function flushThoughts() {
+  clearTimeout(thoughtsTimer);
+  if (state.status === "ready") await ext.runtime.sendMessage({ type: "set-thoughts", tabId, text: state.thoughts ?? "" });
+}
 const draw = () => renderPanel(root, state, actions);
 
 async function activeTabId(): Promise<number | undefined> {
@@ -25,9 +31,10 @@ const actions = {
     draw();
   },
   async save() {
+    await flushThoughts();
     state = { ...state, saved: "saving", saveError: undefined }; draw();
     const r = await ext.runtime.sendMessage({ type: "save", tabId });
-    state = r?.error ? { ...state, saved: "no", saveError: r.error } : { ...state, saved: "yes" };
+    state = r?.error ? { ...state, saved: "no", saveError: r.error } : { ...state, saved: "yes", thoughtsDirty: false };
     draw();
   },
   openSettings() { ext.runtime.openOptionsPage(); },
@@ -46,6 +53,11 @@ const actions = {
       : { ...state, explain: { term: r.term ?? term, status: "ready", explanation_md: r.explanation_md } };
     draw();
     root.querySelector<HTMLInputElement>("form.ex input")?.focus();
+  },
+  setThoughts(text: string) {
+    state = { ...state, thoughts: text, thoughtsDirty: state.saved === "yes" || state.thoughtsDirty };
+    clearTimeout(thoughtsTimer);
+    thoughtsTimer = setTimeout(flushThoughts, 500);
   },
   focusPoint(quote: number, scroll: boolean) { ext.runtime.sendMessage({ type: "focus-highlight", tabId, quote, scroll }); },
 };

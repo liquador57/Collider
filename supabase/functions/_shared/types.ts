@@ -55,3 +55,17 @@ export interface KeyTerm {
   term: string;
   note: string;
 }
+
+export interface CategoriseInput {
+  title: string;
+  summary_md: string;
+  /** Category folders that already exist in the vault. */
+  categories: string[];
+}
+
+export interface CategoriseResult {
+  category: string;
+  model: string;
+  /** True when the model created a category that wasn't in the list. */
+  is_new: boolean;
+}

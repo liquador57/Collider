@@ -1,2 +1,3 @@
-html, body { margin: 0; padding: 0; background: #fff; }
-@media (prefers-color-scheme: dark) { html, body { background: #1c1c1e; } }
+html, body { margin: 0; padding: 0; background: #000; color-scheme: dark; }
+#app { min-height: 100vh; background: #000; }
+#app > .collider { min-height: 100vh; }

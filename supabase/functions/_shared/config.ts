@@ -43,3 +43,11 @@ export const TERMS_GUIDE =
   "none if it is self-explanatory, up to 8 for a dense one. One per line as: term :: note. Write each term exactly as " +
   "written in the summary. The note gives the article context in at most 30 words: who or what it is and why it matters " +
   "in this story, using only what the article says. This section, like the key passages, is not part of the summary.";
+
+// Categories: each saved note goes into a News/<Category> folder in Obsidian.
+export const CATEGORY_GUIDE =
+  "You file news articles into categories. Reply with only the category name, nothing else. " +
+  "Use one of the existing categories whenever one fits the article's main subject. Only if none fits, make up a new one: " +
+  "a broad, reusable subject area of 1 to 3 words in Title Case (for example Politics, Conflict & Security, Economy, " +
+  "Technology, Climate & Environment, Health, Science, Culture, Sport), never a specific event, person or place, " +
+  "and never a near-duplicate of an existing category.";

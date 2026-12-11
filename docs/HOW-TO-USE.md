@@ -128,16 +128,22 @@ Don't know a word or name in the article? There are two ways to look it up:
 
 Each explanation is at most 60 words. Collider sends the model only the word, the sentence it's in, the article's title and its address, never the whole article. Explanations are remembered, so looking up the same word again in the same article uses no free quota.
 
+### Your own thoughts
+
+Below the Explain box there's a **My thoughts** box. Whatever you write there is kept with the article (it survives closing the panel and Regenerate) and saved into the Obsidian note under **My thoughts**. If the note is already in your vault, edit your thoughts and click **Save thoughts to note**: Collider updates just that section of the note on the laptop and leaves the rest alone.
+
 ### Auto-summary (optional, off by default)
 Tick **Auto-summary** in settings (only possible while Collider is switched on) and every article you open is summarised in the background. A **✓** on the toolbar icon means a summary is ready; click the icon to read it. Leave it off if you want to save your free daily allowance for the articles you choose.
 
 ### Saving to Obsidian
 Once the Obsidian **Local REST API** plugin is set up (see SETUP.md, step 4):
 - Notes appear in your vault's `News/` folder straight away when you save on the laptop.
+- Each note is filed into a category folder such as `News/Politics/` or `News/Conflict & Security/`. Collider asks the model to pick one of your existing category folders, and only creates a new one when none fits. The category is also added to the note as `category:` and as a tag. If the model can't be reached, the note goes into `News/` itself. You can rename or merge category folders in Obsidian at any time, and Collider will use whatever folders it finds.
 - Notes saved on the iPhone or tablet arrive within 15 minutes, whenever Brave and Obsidian are both open on the laptop.
 - A number on the Collider icon shows how many notes are still waiting.
-- Each note is named `YYYY-MM-DD - Article title.md` and contains the summary, a **Read the original** link, and (folded away) the context paragraph that was used.
-- Collider never edits or deletes a note once it's in your vault.
+- Each note is named `YYYY-MM-DD - Article title.md` and contains the summary, its **Key points** and **Key terms**, a **Read the original** link, and (folded away) the context paragraph that was used.
+- Collider never edits or deletes a note once it's in your vault, except to update your **My thoughts** section when you ask it to.
+- Key terms are saved as `[[links]]`, so in Obsidian's graph view (Ctrl+G, filter `path:News`; use **Groups** to colour each category tag) articles about the same person, place or topic connect to each other.
 
 ---
 

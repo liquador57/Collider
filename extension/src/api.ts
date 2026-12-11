@@ -1,4 +1,4 @@
-import type { Article, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../../supabase/functions/_shared/types.ts";
+import type { Article, CategoriseResult, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../../supabase/functions/_shared/types.ts";
 
 export interface BackendConfig {
   backendUrl: string;
@@ -25,6 +25,22 @@ export function nextPacificMidnight(now: Date = new Date()): Date {
     if (+h === 0) return t;
   }
   return candidate;
+}
+
+/** The note body saved to Obsidian: the summary, the article's key points, and its key terms as links. */
+export function noteMarkdown(result: SummaryResult, thoughts = ""): string {
+  const one = (s: string) => s.replace(/\s+/g, " ").trim();
+  const parts = [result.summary_md.trim()];
+  const points = (result.highlights ?? []).map((h) => `- ${one(h)}`);
+  if (points.length) parts.push(`## Key points\n\n${points.join("\n")}`);
+  // Key terms become [[links]]: in graph view, notes that mention the same person, place or topic connect.
+  const terms = (result.terms ?? [])
+    .map((t) => ({ name: one(t.term.replace(/[\[\]|#^:\\/]/g, " ")), note: one(t.note) }))
+    .filter((t) => t.name)
+    .map((t) => `- [[${t.name}]]: ${t.note}`);
+  if (terms.length) parts.push(`## Key terms\n\n${terms.join("\n")}`);
+  if (thoughts.trim()) parts.push(`## My thoughts\n\n${thoughts.trim()}`);
+  return parts.join("\n\n");
 }
 
 const NOT_COLLIDER =
@@ -63,9 +79,11 @@ export function apiClient(cfg: BackendConfig, fetchFn: typeof fetch = fetch.bind
   return {
     summarise: (article: Article, device: Device) =>
       call<SummaryResult>("/summarise", "POST", { ...article, device }),
+    categorise: (title: string, summary_md: string, categories: string[]) =>
+      call<CategoriseResult>("/categorise", "POST", { title, summary_md, categories }),
     explain: (input: ExplainInput) => call<ExplainResult>("/explain", "POST", input),
-    save: (article: Article, result: SummaryResult, device: Device) =>
-      call<{ note: NoteRecord }>("/save", "POST", { ...article, device, summary_md: result.summary_md, model: result.model }),
+    save: (article: Article, result: SummaryResult, device: Device, thoughts = "") =>
+      call<{ note: NoteRecord }>("/save", "POST", { ...article, device, summary_md: noteMarkdown(result, thoughts), model: result.model }),
     getSettings: async () => {
       const s = await call<{ context_paragraph: string }>("/settings");
       if (typeof s?.context_paragraph !== "string") throw new Error(NOT_COLLIDER);

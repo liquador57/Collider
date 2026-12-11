@@ -74,3 +74,32 @@ describe("nextPacificMidnight", () => {
     expect(nextPacificMidnight(new Date("2026-07-01T10:00:00Z")).toISOString()).toBe("2026-07-02T07:00:00.000Z");
   });
 });
+
+import { noteMarkdown } from "../extension/src/api.ts";
+describe("what gets saved to Obsidian", () => {
+  it("adds the key points under the summary", () => {
+    expect(noteMarkdown({ summary_md: "Sum.", model: "m", fell_back: false, highlights: ["First point here.", "Second point here."] }))
+      .toBe("Sum.\n\n## Key points\n\n- First point here.\n- Second point here.");
+  });
+  it("saves just the summary when there are no key points", () => {
+    expect(noteMarkdown({ summary_md: "Sum.", model: "m", fell_back: false })).toBe("Sum.");
+  });
+});
+
+describe("graph links in the saved note", () => {
+  it("lists key terms as Obsidian links so notes on the same topic connect", () => {
+    const md = noteMarkdown({ summary_md: "Sum.", model: "m", fell_back: false,
+      terms: [{ term: "Kaliningrad", note: "A Russian exclave." }, { term: "EU [bloc] | #1", note: "Union." }] });
+    expect(md).toBe("Sum.\n\n## Key terms\n\n- [[Kaliningrad]]: A Russian exclave.\n- [[EU bloc 1]]: Union.");
+  });
+});
+
+describe("my thoughts in the saved note", () => {
+  it("adds a My thoughts section after the summary parts", () => {
+    expect(noteMarkdown({ summary_md: "Sum.", model: "m", fell_back: false, highlights: ["First point here."] }, "  I doubt it.\nNeeds a source. "))
+      .toBe("Sum.\n\n## Key points\n\n- First point here.\n\n## My thoughts\n\nI doubt it.\nNeeds a source.");
+  });
+  it("leaves the section out when there are no thoughts", () => {
+    expect(noteMarkdown({ summary_md: "Sum.", model: "m", fell_back: false }, "   ")).toBe("Sum.");
+  });
+});

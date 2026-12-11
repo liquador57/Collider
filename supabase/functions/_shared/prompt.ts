@@ -1,5 +1,5 @@
-import { EXPLAIN_GUIDE, EXPLAIN_MAX_WORDS, FIXED_INSTRUCTION, HIGHLIGHT_GUIDE, MAX_ARTICLE_CHARS, OUTPUT_GUIDE, TERMS_GUIDE } from "./config.ts";
-import type { Article, ExplainInput } from "./types.ts";
+import { CATEGORY_GUIDE, EXPLAIN_GUIDE, EXPLAIN_MAX_WORDS, FIXED_INSTRUCTION, HIGHLIGHT_GUIDE, MAX_ARTICLE_CHARS, OUTPUT_GUIDE, TERMS_GUIDE } from "./config.ts";
+import type { Article, CategoriseInput, ExplainInput } from "./types.ts";
 
 export function buildPrompt(
   article: Article,
@@ -44,4 +44,12 @@ export function buildExplainPrompt(i: ExplainInput): { system: string; user: str
 export function capWords(text: string, max: number = EXPLAIN_MAX_WORDS): string {
   const words = text.trim().split(/\s+/);
   return words.length <= max ? text.trim() : words.slice(0, max).join(" ").replace(/[,;:]$/, "") + "…";
+}
+
+export function buildCategoryPrompt(i: CategoriseInput): { system: string; user: string } {
+  const existing = i.categories.length ? i.categories.join("\n") : "(none yet)";
+  return {
+    system: CATEGORY_GUIDE,
+    user: `Existing categories:\n${existing}\n\nArticle title: ${i.title}\n\nSummary:\n${i.summary_md.slice(0, 4000)}`,
+  };
 }

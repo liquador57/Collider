@@ -37,7 +37,7 @@ export async function noteFilename(
 
 const yaml = (s: string) => `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 
-export function renderNote(note: NoteRecord): string {
+export function renderNote(note: NoteRecord, category = ""): string {
   const context = note.context_used.trim()
     ? note.context_used.trim().split("\n").map((l) => `> ${l}`).join("\n")
     : "> (none)";
@@ -52,7 +52,8 @@ export function renderNote(note: NoteRecord): string {
     `saved: ${note.saved_at}`,
     `device: ${note.device}`,
     `model: ${note.model}`,
-    "tags: [news]",
+    ...(category ? [`category: ${yaml(category)}`] : []),
+    `tags: [news${category ? ", " + categoryTag(category) : ""}]`,
     "---",
     "",
     `# ${note.title}`,
@@ -65,4 +66,27 @@ export function renderNote(note: NoteRecord): string {
     context,
     "",
   ].join("\n");
+}
+
+/** A safe folder name for a category; reuses an existing one that differs only in case. */
+export function cleanCategory(raw: string, existing: string[] = []): string {
+  const first = raw.split(/\r?\n/).find((l) => l.trim()) ?? "";
+  const name = first
+    .replace(/[*_`"“”‘’]/g, "")
+    .replace(/^(category|answer)\s*:\s*/i, "")
+    .replace(/[\\/:?*<>|#^\[\]]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/[.\s]+$/, "")
+    .slice(0, 40)
+    .trim();
+  if (!name) return "";
+  const same = existing.find((c) => c.toLowerCase() === name.toLowerCase());
+  if (same) return same;
+  return name.replace(/(^|\s)([a-z])/g, (_m, s, c) => s + c.toUpperCase());
+}
+
+/** The Obsidian tag for a category, e.g. "Conflict & Security" -> conflict-security. */
+export function categoryTag(category: string): string {
+  return category.toLowerCase().replace(/&/g, " ").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "");
 }

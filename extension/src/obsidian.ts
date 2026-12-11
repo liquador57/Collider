@@ -3,6 +3,8 @@ export interface Vault {
   exists(path: string): Promise<boolean>;
   read(path: string): Promise<string>;
   put(path: string, markdown: string): Promise<void>;
+  /** Entries in a folder (not recursive); sub-folders end with "/". */
+  list?(folder: string): Promise<string[]>;
 }
 
 export function obsidianClient(baseUrl: string, key: string, fetchFn: typeof fetch = fetch.bind(globalThis)): Vault {
@@ -31,6 +33,13 @@ export function obsidianClient(baseUrl: string, key: string, fetchFn: typeof fet
       const res = await call(path, { method: "GET", headers: { accept: "text/markdown" } });
       if (!res.ok) throw new Error(`Obsidian error ${res.status}`);
       return await res.text();
+    },
+    async list(folder) {
+      const res = await call(folder.replace(/\/?$/, "/"), { method: "GET", headers: { accept: "application/json" } });
+      if (res.status === 404) return [];
+      if (!res.ok) throw new Error(`Obsidian error ${res.status}`);
+      const body = await res.json().catch(() => ({}));
+      return Array.isArray(body?.files) ? body.files.map(String) : [];
     },
     async put(path, markdown) {
       const res = await call(path, { method: "PUT", headers: { "content-type": "text/markdown" }, body: markdown });
