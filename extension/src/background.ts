@@ -6,6 +6,7 @@ import { obsidianClient } from "./obsidian.ts";
 import { syncOnce, updateThoughtsInVault, type SyncResult } from "./sync.ts";
 import { autoRunAllowed, checkSwitch } from "./switch.ts";
 import { ensureContent, setAutoRunScript } from "./inject.ts";
+import { isQuestion } from "./explain.ts";
 
 const cache = summaryCache(ext.storage.local);
 const explained = explainCache(ext.storage.local);
@@ -123,6 +124,8 @@ async function summariseOnly(tabId: number, force = false): Promise<CacheEntry &
 /** Explain one word or phrase from the article in this tab. Sends only the term, its sentence, the title and url. */
 async function explainTerm(tabId: number, term: string, sentence: string) {
   if (!(await refreshSwitch())) throw new Error(OFF_MESSAGE);
+  // Typed questions are answered from the article; words and phrases get the short explanation.
+  if (!sentence && isQuestion(term)) return askQuestion(tabId, term);
   const url = await tabUrl(tabId);
   const hit = await explained.get(term, url);
   if (hit) return hit;
@@ -134,6 +137,31 @@ async function explainTerm(tabId: number, term: string, sentence: string) {
     const result = await (await api()).explain({ term, sentence: String(sentence ?? "").slice(0, 400), title, url });
     await explained.put(term, url, result);
     return result;
+  })();
+  inflight.set(key, job);
+  try { return await job; } finally { inflight.delete(key); }
+}
+
+/** Answer a question about the article in this tab. Needs the article text, read fresh from the page. */
+async function askQuestion(tabId: number, question: string) {
+  const url = await tabUrl(tabId);
+  const hit = await explained.get("?" + question, url);
+  if (hit) return { ...hit, question: true };
+  const key = "ask:" + url + "\n" + question.toLowerCase();
+  if (inflight.has(key)) return inflight.get(key)!;
+  const job = (async () => {
+    let resp: any;
+    for (let attempt = 0; ; attempt++) {
+      await ensureContent(ext, TARGET, tabId);
+      try { resp = await ext.tabs.sendMessage(tabId, { type: "extract" }); break; } catch {
+        if (attempt >= 1) throw new Error("Couldn't read this page. Reload it and try again.");
+      }
+    }
+    if (!resp?.article?.text) throw new Error("Couldn't find an article here");
+    const r = await (await api()).ask({ question, title: resp.article.title, url, text: resp.article.text });
+    const result = { term: question, explanation_md: r.answer_md, model: r.model, fell_back: r.fell_back };
+    await explained.put("?" + question, url, result);
+    return { ...result, question: true };
   })();
   inflight.set(key, job);
   try { return await job; } finally { inflight.delete(key); }

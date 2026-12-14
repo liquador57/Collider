@@ -2,7 +2,7 @@ import { extractArticle } from "./extract.ts";
 import { locateQuotes } from "./highlight.ts";
 import { ext } from "./ext.ts";
 import { PANEL_CSS, renderPanel, withLookup, type PanelState } from "./ui.ts";
-import { chipTerm, sentenceAround } from "./explain.ts";
+import { chipTerm, isQuestion, sentenceAround } from "./explain.ts";
 import { mdToHtml } from "./markdown.ts";
 
 // Injected on demand by the background (see inject.ts), possibly more than once per page.
@@ -202,11 +202,11 @@ function showOverlay() {
       thoughtsTimer = setTimeout(flushThoughts, 500);
     },
     async explain(term: string) {
-      state = { ...state, glossary: withLookup(state), explain: { term, status: "loading" } }; draw();
+      state = { ...state, glossary: withLookup(state), explain: { term, status: "loading", question: isQuestion(term) } }; draw();
       const r = await ext.runtime.sendMessage({ type: "explain", term, sentence: "" });
       state = r?.error
         ? { ...state, explain: { term, status: "error", error: r.error } }
-        : { ...state, explain: { term: r.term ?? term, status: "ready", explanation_md: r.explanation_md } };
+        : { ...state, explain: { term: r.term ?? term, status: "ready", explanation_md: r.explanation_md, question: !!r.question } };
       draw();
     },
     close() { closeOverlay(); },

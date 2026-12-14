@@ -1,6 +1,6 @@
 // Supabase Edge Function entry point (Deno). Deploy with:
 //   npx supabase functions deploy collider --no-verify-jwt
-import { categorise, explain, summarise } from "../_shared/llm.ts";
+import { ask, categorise, explain, summarise } from "../_shared/llm.ts";
 import { handle } from "./handler.ts";
 import { restStore } from "./store.ts";
 import { EXTRACT_JS } from "./extract_js.ts";
@@ -22,6 +22,7 @@ Deno.serve((req) =>
     extractJs: EXTRACT_JS,
     summariseFn: (article, context) => summarise(article, context, llmEnv),
     explainFn: (input) => explain(input, llmEnv),
+    askFn: (input) => ask(input, llmEnv),
     categoriseFn: (input) => categorise(input, llmEnv),
   })
 );

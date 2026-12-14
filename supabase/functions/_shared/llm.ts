@@ -1,8 +1,8 @@
-import { DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GROQ_MAX_ARTICLE_CHARS, TIMEOUT_MS } from "./config.ts";
-import { buildCategoryPrompt, buildExplainPrompt, buildPrompt, capWords } from "./prompt.ts";
+import { ASK_MAX_WORDS, DEFAULT_GEMINI_MODEL, DEFAULT_GROQ_MODEL, GROQ_MAX_ARTICLE_CHARS, SECTIONS_MIN_CHARS, TIMEOUT_MS } from "./config.ts";
+import { buildAskPrompt, buildCategoryPrompt, buildExplainPrompt, buildPrompt, buildSectionsPrompt, capWords } from "./prompt.ts";
 import { splitHighlights, splitTerms } from "./highlights.ts";
 import { cleanCategory } from "./note.ts";
-import type { Article, CategoriseInput, CategoriseResult, ExplainInput, ExplainResult, SummaryResult } from "./types.ts";
+import type { Article, AskInput, AskResult, CategoriseInput, CategoriseResult, ExplainInput, ExplainResult, SummaryResult } from "./types.ts";
 
 export interface LlmEnv {
   geminiKey: string;
@@ -121,8 +121,20 @@ export async function summarise(
     env,
     fetchFn,
   );
-  const { rest, terms } = splitTerms(r.text);
-  const { summary, highlights } = splitHighlights(rest);
+  let { rest, terms } = splitTerms(r.text);
+  let { summary, highlights } = splitHighlights(rest);
+  if (!highlights.length && summary && article.text.length >= SECTIONS_MIN_CHARS) {
+    try {
+      const again = await runChain(
+        (short) => buildSectionsPrompt(article, summary, short ? GROQ_MAX_ARTICLE_CHARS : undefined),
+        env,
+        fetchFn,
+      );
+      const extra = splitTerms(again.text);
+      highlights = splitHighlights(extra.rest).highlights;
+      if (!terms.length) terms = extra.terms;
+    } catch { /* the summary is still good without them */ }
+  }
   return { summary_md: summary, model: r.model, fell_back: r.fell_back, highlights, terms };
 }
 
@@ -140,4 +152,10 @@ export async function categorise(input: CategoriseInput, env: LlmEnv, fetchFn: t
   const category = cleanCategory(r.text, input.categories);
   if (!category) throw new LlmError("The model didn't name a category", 502);
   return { category, model: r.model, is_new: !input.categories.includes(category) };
+}
+
+/** Answer a question about the article. */
+export async function ask(input: AskInput, env: LlmEnv, fetchFn: typeof fetch = fetch): Promise<AskResult> {
+  const r = await runChain((short) => buildAskPrompt(input, short ? GROQ_MAX_ARTICLE_CHARS : undefined), env, fetchFn);
+  return { question: input.question, answer_md: capWords(r.text, ASK_MAX_WORDS + 20), model: r.model, fell_back: r.fell_back };
 }

@@ -44,6 +44,16 @@ export const TERMS_GUIDE =
   "written in the summary. The note gives the article context in at most 30 words: who or what it is and why it matters " +
   "in this story, using only what the article says. This section, like the key passages, is not part of the summary.";
 
+// The model sometimes drops both sections on a long article, so they are repeated after the article text.
+export const SECTIONS_REMINDER =
+  `Write the summary first. Then always add the two extra sections, ${HIGHLIGHT_MARKER} and ${TERMS_MARKER}, ` +
+  "as described above, whatever format the summary uses.";
+// If the key passages are still missing, one more request asks for just the two sections.
+export const SECTIONS_GUIDE =
+  "You are given a news article and a finished summary of it. Don't write the summary again: reply with only these two sections.";
+// Below this length, an article without key passages is left as it is.
+export const SECTIONS_MIN_CHARS = 500;
+
 // Categories: each saved note goes into a News/<Category> folder in Obsidian.
 export const CATEGORY_GUIDE =
   "You file news articles into categories. Reply with only the category name, nothing else. " +
@@ -51,3 +61,11 @@ export const CATEGORY_GUIDE =
   "a broad, reusable subject area of 1 to 3 words in Title Case (for example Politics, Conflict & Security, Economy, " +
   "Technology, Climate & Environment, Health, Science, Culture, Sport), never a specific event, person or place, " +
   "and never a near-duplicate of an existing category.";
+
+// Questions about the article, asked in the panel.
+export const ASK_MAX_WORDS = 120;
+export const ASK_GUIDE =
+  `Answer the reader's question about the news article below in plain English, in at most ${ASK_MAX_WORDS} words, as Markdown with no heading. ` +
+  "Base the answer on the article and don't add facts it doesn't contain. If the article doesn't say, say so plainly; " +
+  "then, only if it genuinely helps, add one or two sentences of widely known background starting with \"Background (not from the article):\". " +
+  "If something is unclear or disputed in the article, say so.";

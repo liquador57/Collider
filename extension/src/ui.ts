@@ -14,9 +14,9 @@ export interface PanelState {
   /** Which key passages (by index) were found on the page. */
   foundIdx?: number[];
   /** The word lookup currently shown under the input. */
-  explain?: { term: string; status: "loading" | "ready" | "error"; explanation_md?: string; error?: string };
+  explain?: { term: string; status: "loading" | "ready" | "error"; explanation_md?: string; error?: string; question?: boolean };
   /** Earlier lookups for this article, newest first. */
-  glossary?: { term: string; explanation_md: string }[];
+  glossary?: { term: string; explanation_md: string; question?: boolean }[];
   /** The reader's own notes on the article, saved into the Obsidian note. */
   thoughts?: string;
   /** Thoughts changed since the note was saved. */
@@ -112,6 +112,7 @@ a.kp:hover, a.kp:focus-visible { background-size: 100% 100%; outline: none; }
 .gl[open] summary::before { transform: rotate(90deg); }
 .gl dl { margin: 6px 0 0; } .gl dt { font-weight: 600; margin-top: 6px; } .gl dd { margin: 0; color: #444; }
 .gl dd p { margin: 0; }
+.ex-term.q, .gl dt.q { font-weight: 600; font-style: italic; }
 .view.enter .ex { animation: rise .34s var(--ease) both; animation-delay: calc(14 * 45ms + 40ms); }
 .body .term { text-decoration: underline dotted rgba(10, 88, 202, .7); text-decoration-thickness: 1.5px;
   text-underline-offset: 3px; cursor: help; border-radius: 3px; transition: background-color .18s var(--ease); }
@@ -176,16 +177,16 @@ function explainBlock(state: PanelState, enabled: boolean): string {
   if (!enabled) return "";
   const x = state.explain;
   let out = "";
-  if (x?.status === "loading") out = `<div class="ex-out"><p class="msg">Looking up “${esc(x.term)}”…</p></div>`;
+  if (x?.status === "loading") out = `<div class="ex-out"><p class="msg">${x.question ? "Thinking about your question…" : `Looking up “${esc(x.term)}”…`}</p></div>`;
   else if (x?.status === "error") out = `<div class="ex-out"><p class="err">${esc(x.error ?? "Couldn't explain that")}</p></div>`;
-  else if (x?.status === "ready") out = `<div class="ex-out"><p class="ex-term">${esc(x.term)}</p>${mdToHtml(x.explanation_md ?? "")}</div>`;
+  else if (x?.status === "ready") out = `<div class="ex-out"><p class="ex-term${x.question ? " q" : ""}">${esc(x.term)}</p>${mdToHtml(x.explanation_md ?? "")}</div>`;
   const earlier = state.glossary ?? [];
   const gl = earlier.length
     ? `<details class="gl"><summary>Glossary (${earlier.length})</summary><dl>${earlier
-        .map((g) => `<dt>${esc(g.term)}</dt><dd>${mdToHtml(g.explanation_md)}</dd>`).join("")}</dl></details>`
+        .map((g) => `<dt${g.question ? ' class="q"' : ""}>${esc(g.term)}</dt><dd>${mdToHtml(g.explanation_md)}</dd>`).join("")}</dl></details>`
     : "";
-  return `<form class="ex"><input type="text" name="term" maxlength="120" placeholder="Explain a word or phrase…"
-      aria-label="Explain a word or phrase" autocomplete="off"><button class="btn">Explain</button></form>${out}${gl}`;
+  return `<form class="ex"><input type="text" name="term" maxlength="500" placeholder="Explain a word, or ask a question…"
+      aria-label="Explain a word, or ask a question about the article" autocomplete="off"><button class="btn">Explain</button></form>${out}${gl}`;
 }
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
@@ -281,7 +282,7 @@ export function withLookup(s: PanelState): PanelState["glossary"] {
   const x = s.explain;
   const list = s.glossary ?? [];
   if (x?.status !== "ready" || !x.explanation_md) return list;
-  return [{ term: x.term, explanation_md: x.explanation_md }, ...list.filter((g) => g.term.toLowerCase() !== x.term.toLowerCase())];
+  return [{ term: x.term, explanation_md: x.explanation_md, question: x.question }, ...list.filter((g) => g.term.toLowerCase() !== x.term.toLowerCase())];
 }
 
 /** Underline the first appearance of each key term in the summary. Works on text nodes, so nothing is parsed as HTML. */

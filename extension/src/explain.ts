@@ -28,3 +28,12 @@ export function sentenceAround(text: string, start: number, len: number): string
   }
   return s.replace(/\s+/g, " ").trim();
 }
+
+const QUESTION_START = /^(who|whom|whose|what|when|where|why|how|which|is|are|was|were|do|does|did|can|could|should|would|will|has|have|had|explain|tell|describe|compare|summari[sz]e|list)\b/i;
+
+/** A question for the article (answered from it), rather than a word or phrase to explain. */
+export function isQuestion(text: string): boolean {
+  const t = text.replace(/\s+/g, " ").trim();
+  if (!t) return false;
+  return t.endsWith("?") || QUESTION_START.test(t) || t.split(" ").length > MAX_TERM_WORDS;
+}

@@ -1,6 +1,6 @@
 import { LlmError } from "../_shared/llm.ts";
 import { urlHash } from "../_shared/note.ts";
-import type { Article, CategoriseInput, CategoriseResult, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../_shared/types.ts";
+import type { Article, AskInput, AskResult, CategoriseInput, CategoriseResult, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../_shared/types.ts";
 import type { Store } from "./store.ts";
 
 export interface Deps {
@@ -9,6 +9,7 @@ export interface Deps {
   extractJs: string;
   summariseFn: (article: Article, context: string) => Promise<SummaryResult>;
   explainFn?: (input: ExplainInput) => Promise<ExplainResult>;
+  askFn?: (input: AskInput) => Promise<AskResult>;
   categoriseFn?: (input: CategoriseInput) => Promise<CategoriseResult>;
   now?: () => string;
 }
@@ -86,6 +87,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         url: b.url,
       };
       return json(200, await deps.explainFn(input));
+    }
+
+    if (route === "/ask" && req.method === "POST" && deps.askFn) {
+      const b = await body();
+      const question = typeof b?.question === "string" ? b.question.replace(/\s+/g, " ").trim() : "";
+      let okUrl = typeof b?.url === "string";
+      try { if (okUrl) new URL(b.url); } catch { okUrl = false; }
+      if (!question || question.length > 500 || !okUrl) return json(400, { error: "Ask a question about this article" });
+      if (typeof b.text !== "string" || !b.text.trim()) return json(400, { error: "Couldn't find an article here" });
+      const input: AskInput = { question, title: typeof b.title === "string" ? b.title.slice(0, 300) : "", url: b.url, text: b.text };
+      return json(200, await deps.askFn(input));
     }
 
     if (route === "/categorise" && req.method === "POST" && deps.categoriseFn) {

@@ -124,7 +124,8 @@ Words in the summary that you need to know to follow the story, such as names, p
 Don't know a word or name in the article? There are two ways to look it up:
 
 - **Select it.** Highlight one to eight words on the page and a small **Explain** chip appears beside them. Click it to see a short explanation under the words: what the term means in general, then what it means in this article. Press Esc, click elsewhere, or scroll away to close it. The chip works on pages Collider has already summarised, and on the laptop only while Collider is switched on.
-- **Type it.** Under the summary there's an **Explain a word or phrase** box. Type the word and press Enter. Every word you look up for the article stays in a small **Glossary** list below it.
+- **Type it.** Under the summary there's an **Explain a word, or ask a question** box. Type a word or short phrase and press Enter for the short explanation. Every word you look up for the article stays in a small **Glossary** list below it.
+- **Ask a question.** Type a question in the same box, such as "Why did Estonia close the border?" or "how many people died". Collider treats it as a question when it ends with "?", starts with a question word (who, what, why, how, is, does, explain, tell…), or runs longer than eight words. The answer comes from the article, in at most about 120 words. If the article doesn't cover it, the answer says so. Any general background is clearly labelled "Background (not from the article)". Questions need the article itself, so for these Collider sends the article text, just as it does for a summary. Answers are remembered, and questions appear in the Glossary in italics.
 
 Each explanation is at most 60 words. Collider sends the model only the word, the sentence it's in, the article's title and its address, never the whole article. Explanations are remembered, so looking up the same word again in the same article uses no free quota.
 

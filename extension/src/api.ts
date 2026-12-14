@@ -1,4 +1,4 @@
-import type { Article, CategoriseResult, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../../supabase/functions/_shared/types.ts";
+import type { Article, AskInput, AskResult, CategoriseResult, Device, ExplainInput, ExplainResult, NoteRecord, SummaryResult } from "../../supabase/functions/_shared/types.ts";
 
 export interface BackendConfig {
   backendUrl: string;
@@ -79,6 +79,7 @@ export function apiClient(cfg: BackendConfig, fetchFn: typeof fetch = fetch.bind
   return {
     summarise: (article: Article, device: Device) =>
       call<SummaryResult>("/summarise", "POST", { ...article, device }),
+    ask: (input: AskInput) => call<AskResult>("/ask", "POST", input),
     categorise: (title: string, summary_md: string, categories: string[]) =>
       call<CategoriseResult>("/categorise", "POST", { title, summary_md, categories }),
     explain: (input: ExplainInput) => call<ExplainResult>("/explain", "POST", input),

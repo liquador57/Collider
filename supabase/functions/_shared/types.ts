@@ -69,3 +69,18 @@ export interface CategoriseResult {
   /** True when the model created a category that wasn't in the list. */
   is_new: boolean;
 }
+
+/** A question about the article. The article text is sent, like for a summary. */
+export interface AskInput {
+  question: string;
+  title: string;
+  url: string;
+  text: string;
+}
+
+export interface AskResult {
+  question: string;
+  answer_md: string;
+  model: string;
+  fell_back: boolean;
+}

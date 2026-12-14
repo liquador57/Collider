@@ -1,5 +1,6 @@
 // Brave side panel: shows the summary beside the article.
 import { ext } from "./ext.ts";
+import { isQuestion } from "./explain.ts";
 import { PANEL_CSS, renderPanel, withLookup, type PanelState } from "./ui.ts";
 
 const style = document.createElement("style");
@@ -46,11 +47,11 @@ const actions = {
   nextHighlight() { ext.runtime.sendMessage({ type: "next-highlight", tabId }); },
   async explain(term: string) {
     const glossary = withLookup(state);
-    state = { ...state, glossary, explain: { term, status: "loading" } }; draw();
+    state = { ...state, glossary, explain: { term, status: "loading", question: isQuestion(term) } }; draw();
     const r = await ext.runtime.sendMessage({ type: "explain", tabId, term, sentence: "" });
     state = r?.error
       ? { ...state, explain: { term, status: "error", error: r.error } }
-      : { ...state, explain: { term: r.term ?? term, status: "ready", explanation_md: r.explanation_md } };
+      : { ...state, explain: { term: r.term ?? term, status: "ready", explanation_md: r.explanation_md, question: !!r.question } };
     draw();
     root.querySelector<HTMLInputElement>("form.ex input")?.focus();
   },
