@@ -23,6 +23,8 @@ export interface PanelState {
   thoughts?: string;
   /** Thoughts changed since the note was saved. */
   thoughtsDirty?: boolean;
+  /** Just summaries mode: nothing can be saved, so there's no Save button or My thoughts box. */
+  noSave?: boolean;
 }
 
 export interface PanelActions {
@@ -216,13 +218,13 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
       <div class="body">${mdToHtml(r.summary_md)}</div>
       ${highlightRow(state)}
       ${explainBlock(state, !!actions.explain)}
-      ${actions.setThoughts ? `<label class="th-label" for="collider-thoughts">My thoughts</label>
+      ${actions.setThoughts && !state.noSave ? `<label class="th-label" for="collider-thoughts">My thoughts</label>
         <textarea class="thoughts" id="collider-thoughts" placeholder="Write what you think about this article. It's saved with the note."></textarea>` : ""}
       <span class="via${r.fell_back ? " fell" : ""}">via ${esc(r.model)}${r.fell_back ? " — Gemini limit reached" : ""}</span>
       ${state.saveError ? `<p class="err">${esc(state.saveError)}</p>` : ""}
       <div class="row">
-        <button class="btn primary" data-act="save" ${state.saved && state.saved !== "no" && !state.thoughtsDirty ? "disabled" : ""}>${savedLabel}</button>
-        <button class="btn" data-act="regenerate">Regenerate</button>
+        ${state.noSave ? "" : `<button class="btn primary" data-act="save" ${state.saved && state.saved !== "no" && !state.thoughtsDirty ? "disabled" : ""}>${savedLabel}</button>`}
+        <button class="btn${state.noSave ? " primary" : ""}" data-act="regenerate">Regenerate</button>
       </div>`;
   }
   // Animate only real changes: a new state slides in; re-drawing the same state (e.g. while saving) stays still.

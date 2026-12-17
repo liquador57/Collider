@@ -5,6 +5,15 @@ export const ext: any = (globalThis as any).browser ?? (globalThis as any).chrom
 export const DEVICE = TARGET === "firefox" ? "tablet" : "laptop";
 
 export interface ExtConfig {
+  /**
+   * "simple" = Just summaries: the browser calls Gemini with your own key; nothing is saved
+   * anywhere and there is no desktop switch. "full" = the Collider backend, notes and Obsidian.
+   */
+  mode: "simple" | "full";
+  /** Your Gemini key, used only in Just summaries mode. Stays in this browser. */
+  geminiKey: string;
+  /** The context paragraph in Just summaries mode (full mode keeps it on the backend). */
+  contextLocal: string;
   backendUrl: string;
   token: string;
   autoRun: boolean;
@@ -20,6 +29,9 @@ export interface ExtConfig {
 }
 
 export const DEFAULT_CONFIG: ExtConfig = {
+  mode: "simple",
+  geminiKey: "",
+  contextLocal: "",
   backendUrl: "",
   token: "",
   autoRun: false,
@@ -31,9 +43,16 @@ export const DEFAULT_CONFIG: ExtConfig = {
   localUrl: "http://127.0.0.1:1234",
 };
 
+/** Fill in defaults. Setups from before Just summaries mode existed have a backend, so they stay "full". */
+export function withDefaults(stored: Partial<ExtConfig> = {}): ExtConfig {
+  const cfg = { ...DEFAULT_CONFIG, ...stored };
+  if (!stored.mode) cfg.mode = stored.backendUrl && stored.token ? "full" : "simple";
+  return cfg;
+}
+
 export async function getConfig(): Promise<ExtConfig> {
   const got = await ext.storage.local.get("config");
-  const cfg = { ...DEFAULT_CONFIG, ...(got?.config ?? {}) };
+  const cfg = withDefaults(got?.config ?? {});
   if (TARGET === "firefox") {
     cfg.autoRun = false; // tablet is manual only
     cfg.summariser = "gemini"; // LM Studio runs on the laptop

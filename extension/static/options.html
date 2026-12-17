@@ -24,6 +24,7 @@
     /* Motion: the page settles in once, controls respond softly, status messages fade in. */
     :root { --ease: cubic-bezier(.2,.7,.2,1); }
     h1, section { animation: rise .36s var(--ease) both; }
+    [hidden] { display: none !important; }
     section:nth-of-type(1) { animation-delay: 50ms; } section:nth-of-type(2) { animation-delay: 100ms; } section:nth-of-type(3) { animation-delay: 150ms; }
     @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
     @keyframes fade { from { opacity: 0; } }
@@ -42,16 +43,28 @@
   <h1>Collider settings</h1>
 
   <section>
+    <h2>How Collider runs</h2>
+    <label class="check"><input type="radio" name="mode" value="simple" id="modeSimple"> Just summaries: uses your own free Gemini key, and nothing is saved</label>
+    <label class="check"><input type="radio" name="mode" value="full" id="modeFull"> Full: uses your Collider backend, syncs across devices and saves notes to Obsidian</label>
+    <div class="simple-only">
+      <label for="geminiKey">Your Gemini key</label>
+      <input id="geminiKey" type="password" autocomplete="off" placeholder="Paste the key from aistudio.google.com/apikey">
+      <p class="hint">Get a free key at aistudio.google.com/apikey (sign in with Google, then <b>Create API key</b>). It stays in this browser and is only sent to Google.</p>
+      <button id="saveKey">Save &amp; test</button><span id="keyStatus"></span>
+    </div>
+    <div class="laptop-only">
+      <p class="hint" id="switchState"></p>
+      <label class="check"><input id="autoRun" type="checkbox"> Auto-summary: summarise articles as soon as they open</label>
+      <p class="hint">Off by default. It only runs on pages that look like articles, and never twice for the same one.</p>
+    </div>
+  </section>
+
+  <section class="full-only">
     <h2>Connection</h2>
     <label for="backendUrl">Backend URL</label>
     <input id="backendUrl" type="text" placeholder="https://YOUR-PROJECT.supabase.co/functions/v1/collider">
     <label for="token">Collider token</label>
     <input id="token" type="password" autocomplete="off">
-    <div class="laptop-only">
-      <p class="hint" id="switchState"></p>
-      <label class="check"><input id="autoRun" type="checkbox"> Auto-summary: summarise articles as soon as they open</label>
-      <p class="hint">Off by default. You can only change it while Collider is on. It only runs on pages that look like articles, and never twice for the same one.</p>
-    </div>
     <button id="saveConnection">Save &amp; test</button><span id="connectionStatus"></span>
   </section>
 
@@ -68,11 +81,11 @@
   <section>
     <h2>How to summarise (your context paragraph)</h2>
     <textarea id="context" placeholder="e.g. Five bullet points. Focus on what this means for markets and Malaysia. Skip celebrity gossip."></textarea>
-    <p class="hint">This applies on every device. Keep personal details out of it: on Gemini's free tier, Google may read what's sent.</p>
+    <p class="hint" id="contextHint">This applies on every device. Keep personal details out of it: on Gemini's free tier, Google may read what's sent.</p>
     <button id="saveContext">Save context</button><span id="contextStatus"></span>
   </section>
 
-  <section class="laptop-only">
+  <section class="laptop-only full-only">
     <h2>Obsidian</h2>
     <label for="obsidianUrl">Local REST API address</label>
     <input id="obsidianUrl" type="text">

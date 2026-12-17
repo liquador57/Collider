@@ -63,7 +63,7 @@ curl.exe -H "x-collider-token: your-token" https://YOUR-PROJECT-REF.supabase.co/
 ## 3. Laptop: Brave extension
 1. Open `brave://extensions`, turn on **Developer mode**, click **Load unpacked**, and choose the `dist/chrome` folder.
 2. Pin Collider to the toolbar. Its settings page opens from the ⚙ in the panel, or from the extension's **Details → Extension options**.
-3. Enter the backend URL and token, click **Save & test**, then write your **context paragraph** and click **Save context**.
+3. Under **How Collider runs**, choose **Full**. Enter the backend URL and token, click **Save & test**, then write your **context paragraph** and click **Save context**. (If you only want summaries without saving anything, choose **Just summaries** instead and follow [INSTALL.md](INSTALL.md).)
 4. The shortcut is **Alt+Shift+S**. To change it, open `brave://extensions/shortcuts`.
 5. **Auto-run** is off. Turn it on in settings if you want summaries ready as soon as an article opens. A ✓ on the icon means one is waiting, and clicking the icon shows it.
 

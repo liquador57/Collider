@@ -1,5 +1,6 @@
 import { ensureAlarm } from "./alarm.ts";
 import { apiClient } from "./api.ts";
+import { clientFor, NO_SAVING } from "./direct.ts";
 import { explainCache, summaryCache, type CacheEntry } from "./cache.ts";
 import { DEVICE, ext, getConfig, setConfig, TARGET } from "./ext.ts";
 import { obsidianClient } from "./obsidian.ts";
@@ -45,7 +46,8 @@ async function applySwitch(on: boolean) {
 
 async function refreshSwitch(): Promise<boolean> {
   if (TARGET !== "chrome") return true; // the tablet has no desktop switch
-  const on = await checkSwitch();
+  // Just summaries mode has no desktop switch: Collider is simply on.
+  const on = (await getConfig()).mode === "simple" ? true : await checkSwitch();
   if (on !== switchOn) {
     switchOn = on;
     await applySwitch(on);
@@ -54,7 +56,7 @@ async function refreshSwitch(): Promise<boolean> {
 }
 
 async function api() {
-  return apiClient(await getConfig());
+  return clientFor(await getConfig());
 }
 
 async function tabUrl(tabId: number): Promise<string> {
@@ -75,12 +77,13 @@ async function applyHighlights(tabId: number, entry: CacheEntry | null): Promise
   } catch { return none; }
 }
 
-type PanelEntry = CacheEntry & { saved?: boolean; highlighted: number; foundIdx: number[]; highlightsOn: boolean };
+type PanelEntry = CacheEntry & { saved?: boolean; highlighted: number; foundIdx: number[]; highlightsOn: boolean; noSave: boolean };
 
 async function withHighlights(tabId: number, entry: CacheEntry): Promise<PanelEntry> {
-  const on = (await getConfig()).highlights;
+  const cfg = await getConfig();
+  const on = cfg.highlights;
   const h = on ? await applyHighlights(tabId, entry) : { found: 0, foundIdx: [] };
-  return { ...entry, highlighted: h.found, foundIdx: h.foundIdx, highlightsOn: on };
+  return { ...entry, highlighted: h.found, foundIdx: h.foundIdx, highlightsOn: on, noSave: cfg.mode === "simple" };
 }
 
 export async function summariseTab(tabId: number, force = false): Promise<PanelEntry> {
@@ -193,6 +196,7 @@ async function askQuestion(tabId: number, question: string) {
 }
 
 async function saveTab(tabId: number) {
+  if ((await getConfig()).mode === "simple") throw new Error(NO_SAVING);
   const url = await tabUrl(tabId);
   const hit = await cache.get(url);
   if (!hit) throw new Error("Summarise the article first.");
@@ -216,6 +220,7 @@ async function runSync(): Promise<SyncResult> {
   if (syncing) return syncing;
   syncing = (async () => {
     const cfg = await getConfig();
+    if (cfg.mode === "simple") return { written: 0, pending: 0, error: NO_SAVING };
     if (!cfg.backendUrl || !cfg.token) return { written: 0, pending: 0, error: "Add the backend URL and token first." };
     if (!cfg.obsidianKey) return { written: 0, pending: 0, error: "Add your Obsidian Local REST API key in settings." };
     const client = apiClient(cfg);
@@ -242,10 +247,21 @@ if (TARGET === "chrome") {
   ext.alarms.onAlarm.addListener((a: any) => { if (a.name === "collider-switch") refreshSwitch(); });
   ext.tabs.onActivated.addListener(() => { refreshSwitch(); });
   ext.storage.onChanged.addListener((changes: any, area: string) => {
-    if (area === "local" && changes.config) updateAutoRunHook();
+    if (area !== "local" || !changes.config) return;
+    context = null; // the context paragraph or mode may have changed
+    // Switching between Just summaries and full mode turns the desktop switch requirement on or off.
+    refreshSwitch().then(updateAutoRunHook);
   });
   refreshSwitch();
 }
+
+// First install with nothing set up yet: open settings so the Gemini key can be pasted in.
+ext.runtime.onInstalled.addListener((details: any) => {
+  if (details?.reason !== "install") return;
+  getConfig().then((cfg) => {
+    if (cfg.mode === "simple" && !cfg.geminiKey) ext.runtime.openOptionsPage();
+  }).catch(() => {});
+});
 
 ext.runtime.onMessage.addListener((msg: any, sender: any, sendResponse: (r: unknown) => void) => {
   const tabId: number | undefined = msg?.tabId ?? sender?.tab?.id;
