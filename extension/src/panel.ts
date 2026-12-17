@@ -77,6 +77,9 @@ ext.tabs.onUpdated.addListener((id: number, info: any) => {
 });
 ext.runtime.onMessage.addListener((msg: any) => {
   if (msg?.type === "panel-summarise") actions.summarise(false);
+  if (msg?.type === "summary-progress" && msg.tabId === tabId && state.status === "loading") {
+    state = { ...state, progress: String(msg.text ?? "") }; draw();
+  }
 });
 
 // Opening the panel (toolbar or Alt+Shift+S) summarises the current article straight away.

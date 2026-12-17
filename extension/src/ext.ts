@@ -13,6 +13,10 @@ export interface ExtConfig {
   folder: string;
   /** Highlight the article's key passages on the page. */
   highlights: boolean;
+  /** Who writes the summaries on the laptop: Gemini online, or the model in LM Studio on this laptop. */
+  summariser: "gemini" | "local";
+  /** LM Studio's server address. */
+  localUrl: string;
 }
 
 export const DEFAULT_CONFIG: ExtConfig = {
@@ -23,12 +27,17 @@ export const DEFAULT_CONFIG: ExtConfig = {
   obsidianKey: "",
   folder: "News",
   highlights: true,
+  summariser: "gemini",
+  localUrl: "http://127.0.0.1:1234",
 };
 
 export async function getConfig(): Promise<ExtConfig> {
   const got = await ext.storage.local.get("config");
   const cfg = { ...DEFAULT_CONFIG, ...(got?.config ?? {}) };
-  if (TARGET === "firefox") cfg.autoRun = false; // tablet is manual only
+  if (TARGET === "firefox") {
+    cfg.autoRun = false; // tablet is manual only
+    cfg.summariser = "gemini"; // LM Studio runs on the laptop
+  }
   return cfg;
 }
 

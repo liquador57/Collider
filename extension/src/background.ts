@@ -7,6 +7,7 @@ import { syncOnce, updateThoughtsInVault, type SyncResult } from "./sync.ts";
 import { autoRunAllowed, checkSwitch } from "./switch.ts";
 import { ensureContent, setAutoRunScript } from "./inject.ts";
 import { isQuestion } from "./explain.ts";
+import { LocalError, summariseLocally } from "./local.ts";
 
 const cache = summaryCache(ext.storage.local);
 const explained = explainCache(ext.storage.local);
@@ -111,7 +112,7 @@ async function summariseOnly(tabId: number, force = false): Promise<CacheEntry &
       }
     }
     if (!resp?.article) throw new Error("Couldn't find an article here");
-    const result = await (await api()).summarise(resp.article, DEVICE);
+    const result = await summariseArticle(resp.article, tabId);
     // Regenerating keeps what you wrote in My thoughts.
     const entry = { article: resp.article, result, saved: false, thoughts: (await cache.get(url))?.thoughts };
     await cache.put(url, entry);
@@ -119,6 +120,30 @@ async function summariseOnly(tabId: number, force = false): Promise<CacheEntry &
   })();
   inflight.set(key, job);
   try { return await job; } finally { inflight.delete(key); }
+}
+
+/** The context paragraph lives on the backend; keep a copy for a few minutes so local summaries don't ask every time. */
+let context: { text: string; at: number } | null = null;
+async function contextParagraph(): Promise<string> {
+  if (context && Date.now() - context.at < 5 * 60e3) return context.text;
+  const text = (await (await api()).getSettings()).context_paragraph;
+  context = { text, at: Date.now() };
+  return text;
+}
+
+/** Gemini through the backend, or the model in LM Studio when that is chosen in settings (laptop only). */
+async function summariseArticle(article: any, tabId: number) {
+  const cfg = await getConfig();
+  if (TARGET !== "chrome" || cfg.summariser !== "local") return (await api()).summarise(article, DEVICE);
+  const progress = (text: string) => ext.runtime.sendMessage({ type: "summary-progress", tabId, text }).catch(() => {});
+  try {
+    return await summariseLocally(article, await contextParagraph(), { url: cfg.localUrl, onStep: progress });
+  } catch (e) {
+    if (e instanceof LocalError) {
+      throw new Error(`${e.message} Start LM Studio's server with the Qwen model loaded, or switch back to Gemini in Collider's settings.`);
+    }
+    throw e;
+  }
 }
 
 /** Explain one word or phrase from the article in this tab. Sends only the term, its sentence, the title and url. */

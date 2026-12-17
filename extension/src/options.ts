@@ -1,5 +1,6 @@
 import { apiClient } from "./api.ts";
 import { ext, getConfig, setConfig, TARGET } from "./ext.ts";
+import { checkLocal } from "./local.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const status = (id: string, text: string, ok = true) => {
@@ -16,6 +17,8 @@ async function load() {
   $<HTMLInputElement>("obsidianUrl").value = cfg.obsidianUrl;
   $<HTMLInputElement>("obsidianKey").value = cfg.obsidianKey;
   $<HTMLInputElement>("folder").value = cfg.folder;
+  $<HTMLInputElement>(cfg.summariser === "local" ? "useLocal" : "useGemini").checked = true;
+  $<HTMLInputElement>("localUrl").value = cfg.localUrl;
   if (TARGET === "firefox") {
     document.querySelectorAll<HTMLElement>(".laptop-only").forEach((el) => (el.hidden = true));
   } else {
@@ -71,6 +74,15 @@ $("saveContext").addEventListener("click", async () => {
   } catch (e) {
     status("contextStatus", (e as Error).message, false);
   }
+});
+
+$("saveSummariser").addEventListener("click", async () => {
+  const summariser = $<HTMLInputElement>("useLocal").checked ? "local" : "gemini";
+  const localUrl = $<HTMLInputElement>("localUrl").value.trim().replace(/\/+$/, "") || "http://127.0.0.1:1234";
+  await setConfig({ summariser, localUrl });
+  if (summariser === "gemini") return status("summariserStatus", "Saved. Summaries use Gemini.");
+  const problem = await checkLocal(localUrl);
+  status("summariserStatus", problem ? `Saved, but ${problem}` : "Saved. LM Studio is ready with Qwen ✓", !problem);
 });
 
 $("saveObsidian").addEventListener("click", async () => {

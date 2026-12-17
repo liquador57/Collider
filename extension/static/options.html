@@ -55,6 +55,16 @@
     <button id="saveConnection">Save &amp; test</button><span id="connectionStatus"></span>
   </section>
 
+  <section class="laptop-only">
+    <h2>Summariser on this laptop</h2>
+    <label class="check"><input type="radio" name="summariser" value="gemini" id="useGemini"> Gemini (online, a few seconds)</label>
+    <label class="check"><input type="radio" name="summariser" value="local" id="useLocal"> Qwen in LM Studio, on this laptop (private and free, about 1 to 3 minutes)</label>
+    <label for="localUrl">LM Studio server address</label>
+    <input id="localUrl" type="text">
+    <p class="hint">For Qwen, open LM Studio, load qwen3-vl-4b-instruct and start its server. Word lookups, questions and categories still use Gemini. The tablet and phone always use Gemini.</p>
+    <button id="saveSummariser">Save &amp; test</button><span id="summariserStatus"></span>
+  </section>
+
   <section>
     <h2>How to summarise (your context paragraph)</h2>
     <textarea id="context" placeholder="e.g. Five bullet points. Focus on what this means for markets and Malaysia. Skip celebrity gossip."></textarea>

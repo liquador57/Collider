@@ -3,6 +3,8 @@ import type { Article, SummaryResult } from "../../supabase/functions/_shared/ty
 
 export interface PanelState {
   status: "idle" | "loading" | "ready" | "error";
+  /** What the local model is doing right now, while it summarises. */
+  progress?: string;
   article?: Article;
   result?: SummaryResult;
   error?: string;
@@ -200,7 +202,7 @@ export function renderPanel(root: HTMLElement, state: PanelState, actions: Panel
       <div class="row"><button class="btn primary" data-act="summarise">Summarise this page</button></div>`;
   } else if (state.status === "loading") {
     content = `<div class="loading" aria-busy="true">
-        <p class="msg">Reading and summarising…</p>
+        <p class="msg">${state.progress ? `${esc(state.progress)}… (on this laptop, this takes a minute or two)` : "Reading and summarising…"}</p>
         <div class="skel title"></div><div class="skel"></div><div class="skel"></div><div class="skel short"></div>
       </div>`;
   } else if (state.status === "error") {

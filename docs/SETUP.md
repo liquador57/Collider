@@ -70,13 +70,13 @@ curl.exe -H "x-collider-token: your-token" https://YOUR-PROJECT-REF.supabase.co/
 After `npm run build` produces a new version, click the ↻ on Collider's card in `brave://extensions`.
 
 ### The desktop on/off switch
-On the laptop, Collider is **off** until you turn it on. Double-click **Collider** on your desktop to switch it.
-- **ON (colourful icon):** `Alt+Shift+S` and the toolbar button summarise. Auto-summary can be ticked in settings, and it is off by default.
-- **OFF (grey icon):** `Alt+Shift+S` and auto-summary do nothing. The toolbar button only says Collider is off.
+On the laptop, Collider is **off** until you turn it on. Double-click **Collider.cmd** in the `desktop` folder (or a desktop shortcut to it) to switch it. A small window appears, tells you the new state, and closes.
+- **ON:** the window says *Collider is now ON*. `Alt+Shift+S` and the toolbar button summarise. Auto-summary can be ticked in settings, and it is off by default.
+- **OFF:** the window says *Collider is now OFF*. `Alt+Shift+S` and auto-summary do nothing. The toolbar button only says Collider is off.
 
 It never starts with Windows, so after a restart it's off again. Brave notices a switch within a few seconds; at most 30. Saved notes from your phone still sync into Obsidian while it's off. The switch needs Node.js, which is already installed.
 
-To recreate the shortcut, run `desktop\install-shortcut.ps1`.
+For a desktop icon, right-click `Collider.cmd` → **Send to → Desktop (create shortcut)**; to give it the Collider picture, open the shortcut's **Properties → Change Icon** and pick `desktop\collider-on.ico`. Or run `desktop\install-shortcut.ps1`, which makes that icon shortcut for you.
 
 ## 4. Laptop: Obsidian
 1. In Obsidian, open **Settings → Community plugins → Browse**, then install and enable **Local REST API**.

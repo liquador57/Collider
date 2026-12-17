@@ -11,6 +11,13 @@ export function startSwitchServer(port = SWITCH_PORT) {
       if (req.method === "GET" && req.url === "/status") {
         res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
         res.end(JSON.stringify({ on: true, app: "collider" }));
+      } else if (req.method === "POST" && req.url === "/stop") {
+        // The desktop switch asks us to turn off through this endpoint. We just
+        // close the server; with no work left pending, this process then exits on
+        // its own, so nothing has to hunt for and kill a process by id.
+        res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+        res.end(JSON.stringify({ stopped: true }));
+        server.close();
       } else {
         res.writeHead(404).end();
       }

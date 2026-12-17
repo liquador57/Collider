@@ -107,3 +107,13 @@ describe("key points", () => {
     expect(r.querySelector("[data-kp]")).toBeNull();
   });
 });
+
+describe("local summary progress", () => {
+  it("shows what the local model is doing while it works", () => {
+    const r = root();
+    renderPanel(r, { status: "loading", progress: "Checking sentence 2 of 4" }, noop);
+    expect(r.textContent).toContain("Checking sentence 2 of 4");
+    renderPanel(r, { status: "loading" }, noop);
+    expect(r.textContent).toContain("Reading and summarising");
+  });
+});

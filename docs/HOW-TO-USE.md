@@ -81,15 +81,15 @@ Tips:
 ## 2. Laptop (Brave)
 
 ### Turn it on
-Collider on the laptop has a desktop **on/off switch**: the **Collider** icon on your desktop.
+Collider on the laptop has an **on/off switch**: **Collider.cmd** in the `desktop` folder (or a desktop shortcut to it).
 
-- **Double-click it** to turn Collider on. The icon turns colourful and a small notice confirms it.
-- **Double-click again** to turn it off. The icon turns grey.
+- **Double-click it** to turn Collider on. A small window appears, says *Collider is now ON*, and closes.
+- **Double-click again** to turn it off. The window says *Collider is now OFF*.
 - It's **off** after every restart and never starts with Windows. That's deliberate.
 
 While it's off, `Alt+Shift+S`, the toolbar button and auto-summary do nothing, so Collider never runs unless you want it to. Notes saved on your phone still sync into Obsidian either way.
 
-(If the desktop icon is missing, run `desktop\install-shortcut.ps1`.)
+(For a desktop icon: right-click `Collider.cmd` → **Send to → Desktop (create shortcut)**, or run `desktop\install-shortcut.ps1` to get one with the Collider picture.)
 
 ### Summarise an article
 1. Open a news article.
@@ -135,6 +135,16 @@ Below the Explain box there's a **My thoughts** box. Whatever you write there is
 
 ### Auto-summary (optional, off by default)
 Tick **Auto-summary** in settings (only possible while Collider is switched on) and every article you open is summarised in the background. A **✓** on the toolbar icon means a summary is ready; click the icon to read it. Leave it off if you want to save your free daily allowance for the articles you choose.
+
+### Summarising on the laptop itself (Qwen in LM Studio)
+Instead of Gemini, the laptop can summarise with **Qwen** (`qwen3-vl-4b-instruct`) running in LM Studio. The article never leaves the laptop and there's no daily limit, but each summary takes about 30 to 70 seconds instead of a few seconds. Collider loads Qwen when you summarise and unloads it afterwards, because LM Studio otherwise keeps using more memory with every summary.
+
+1. Open LM Studio, load `qwen3-vl-4b-instruct` and start its server (Developer tab, or run `lms server start`).
+2. In Collider's settings, under **Summariser on this laptop**, choose **Qwen in LM Studio** and click **Save & test**.
+
+A small model can't follow Gemini's single long instruction reliably, so Collider uses Gemini's method in steps. First Qwen writes a draft: the main news first, then the cause, the key numbers and who said what. Then it checks each sentence against the lines of the article it came from. It corrects any wrong person, number or cause, or drops the sentence if it can't fix it. Plain code checks the numbers, picks the key points as exact sentences from the article, and bolds the key words. While it works, the panel shows each step. The line under the summary says **via qwen3-vl-4b-instruct (this laptop)**.
+
+Word explanations, questions and choosing a category still use Gemini. The iPhone and tablet always use Gemini. Close other programs that use the graphics card (games, video exports), or Qwen will be much slower.
 
 ### Saving to Obsidian
 Once the Obsidian **Local REST API** plugin is set up (see SETUP.md, step 4):
